@@ -2,9 +2,6 @@
 
 Aplicación móvil multiplataforma (**React Native + Expo Prebuild / CNG** + módulos nativos **Kotlin / Swift** + **Supabase**) de **hábitos invasivos con presión social en grupos pequeños y evidencia fotográfica obligatoria**.
 
-> Documento maestro de decisiones y arquitectura: [`testigo-prompt-maestro-antigravity.md`](./testigo-prompt-maestro-antigravity.md)  
-> Prototipo web interactivo alineado: [`testigo-prototipo-web.html`](./testigo-prototipo-web.html)
-
 ---
 
 ## Pilares y reglas del producto
@@ -20,7 +17,7 @@ Aplicación móvil multiplataforma (**React Native + Expo Prebuild / CNG** + mó
 
 ## Sistema de diseño
 
-**Chroma Obsidian & Alabaster — Morado (Violet)** (registrado en `.agents/skills/skill-diseno-general/`):
+**Chroma Obsidian & Alabaster — Morado (Violet):**
 
 - **Doble modo persistente:** `Obsidian` (`#09090D` / `#111117`) y `Alabaster` (`#F7F7F9` / `#FFFFFF`), más opción `Sistema`.
 - **Acento principal Morado:** `#8B5CF6` (Dark) / `#6D28D9` (Light).
@@ -48,7 +45,6 @@ Aplicación móvil multiplataforma (**React Native + Expo Prebuild / CNG** + mó
 ```text
 AppTestigo/
 ├── .github/workflows/          # CI/CD (ci.yml, supabase-deploy.yml, eas-build.yml)
-├── .agents/skills/             # Skill de diseño Chroma Obsidian & Alabaster
 ├── app/
 │   ├── _layout.tsx             # Fuentes, sesión Supabase, tema y guardia Auth
 │   ├── (auth)/                 # login.tsx, register.tsx, permissions-onboarding.tsx

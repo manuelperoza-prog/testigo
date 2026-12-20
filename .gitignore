@@ -6,6 +6,7 @@ node_modules/
 dist/
 web-build/
 expo-env.d.ts
+*.tsbuildinfo
 
 # Native generated folders (CNG / Prebuild)
 android/
@@ -16,8 +17,31 @@ ios/
 .env.local
 .env.*.local
 
-# OS / Editor
+# AI Agents & local assistant config
+.agents/
+.agent/
+_agents/
+_agent/
+.claude/
+.cursor/
+.codex/
+AGENTS.md
+
+# Local planning docs & web prototype (keep local only)
+testigo-prompt-maestro-antigravity.md
+testigo-prototipo-web.html
+
+# Testing & coverage
+coverage/
+
+# IDE & OS
+.vscode/
+.idea/
 .DS_Store
+Thumbs.db
+Desktop.ini
+
+# Logs & Signing
 *.log
 *.orig.*
 *.jks
