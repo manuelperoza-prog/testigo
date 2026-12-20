@@ -12,6 +12,7 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyRound } from 'lucide-react-native';
+import { PasswordInput } from '@/src/components/PasswordInput';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
@@ -106,26 +107,13 @@ export default function ResetPasswordScreen() {
                     <Text style={[styles.label, { color: p.textMuted }]}>
                       NUEVA CONTRASEÑA
                     </Text>
-                    <TextInput
+                    <PasswordInput
                       value={password}
                       onChangeText={setPassword}
-                      placeholder="••••••••"
-                      placeholderTextColor={p.textMuted}
-                      secureTextEntry
-                      autoCapitalize="none"
-                      autoCorrect={false}
                       autoComplete="new-password"
                       textContentType="newPassword"
                       returnKeyType="next"
                       onSubmitEditing={() => confirmInputRef.current?.focus()}
-                      style={[
-                        styles.input,
-                        {
-                          backgroundColor: p.bgElevated,
-                          borderColor: p.borderStrong,
-                          color: p.textPrimary,
-                        },
-                      ]}
                     />
                   </View>
 
@@ -133,27 +121,14 @@ export default function ResetPasswordScreen() {
                     <Text style={[styles.label, { color: p.textMuted }]}>
                       CONFIRMAR CONTRASEÑA
                     </Text>
-                    <TextInput
+                    <PasswordInput
                       ref={confirmInputRef}
                       value={confirm}
                       onChangeText={setConfirm}
-                      placeholder="••••••••"
-                      placeholderTextColor={p.textMuted}
-                      secureTextEntry
-                      autoCapitalize="none"
-                      autoCorrect={false}
                       autoComplete="new-password"
                       textContentType="newPassword"
                       returnKeyType="done"
                       onSubmitEditing={() => void handleUpdatePassword()}
-                      style={[
-                        styles.input,
-                        {
-                          backgroundColor: p.bgElevated,
-                          borderColor: p.borderStrong,
-                          color: p.textPrimary,
-                        },
-                      ]}
                     />
                   </View>
 

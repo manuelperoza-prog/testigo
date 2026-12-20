@@ -13,13 +13,18 @@ import {
 import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { LogIn, Mail } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AuthBackgroundDecor } from '@/src/components/AuthBackgroundDecor';
+import { PasswordInput } from '@/src/components/PasswordInput';
 import { TestigoLogo } from '@/src/components/TestigoLogo';
+import { completeSupabaseAuthFromUrl } from '@/src/lib/authRedirect';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
+
+WebBrowser.maybeCompleteAuthSession();
 
 function GoogleMark({ color }: { color: string }) {
   return (
@@ -71,7 +76,7 @@ export default function LoginScreen() {
       ? typeof window !== 'undefined'
         ? `${window.location.origin}/`
         : undefined
-      : Linking.createURL('/');
+      : Linking.createURL('auth/callback');
 
   async function handleLogin() {
     if (!email.trim()) {
@@ -116,15 +121,52 @@ export default function LoginScreen() {
     setError(null);
     setInfo(null);
     setOauthLoading(provider);
-    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo },
-    });
-    setOauthLoading(null);
-    if (oauthErr) {
+    try {
+      if (Platform.OS === 'web') {
+        const { error: oauthErr } = await supabase.auth.signInWithOAuth({
+          provider,
+          options: { redirectTo },
+        });
+        if (oauthErr) {
+          setError(
+            `No se pudo iniciar con ${provider.toUpperCase()}. Activa el proveedor en Supabase Auth (${oauthErr.message}).`
+          );
+        }
+        return;
+      }
+
+      const { data, error: oauthErr } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: {
+          redirectTo,
+          skipBrowserRedirect: true,
+        },
+      });
+
+      if (oauthErr || !data?.url) {
+        setError(
+          `No se pudo iniciar con ${provider.toUpperCase()}. Activa el proveedor en Supabase Auth (${oauthErr?.message ?? 'sin URL de autorización'}).`
+        );
+        return;
+      }
+
+      const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (res.type === 'success' && res.url) {
+        const authRes = await completeSupabaseAuthFromUrl(res.url);
+        if (authRes.error) {
+          setError(authRes.error);
+        } else if (!authRes.handled) {
+          setError('No se recibieron credenciales de acceso. Intenta de nuevo.');
+        }
+      }
+    } catch (err) {
       setError(
-        `No se pudo iniciar con ${provider.toUpperCase()}. Activa el proveedor en Supabase Auth (${oauthErr.message}).`
+        err instanceof Error
+          ? err.message
+          : `Error al abrir autenticación con ${provider.toUpperCase()}.`
       );
+    } finally {
+      setOauthLoading(null);
     }
   }
 
@@ -275,28 +317,15 @@ export default function LoginScreen() {
                       </Pressable>
                     </Link>
                   </View>
-                  <TextInput
+                  <PasswordInput
                     ref={passwordInputRef}
                     value={password}
                     onChangeText={setPassword}
-                    placeholder="••••••••"
-                    placeholderTextColor={p.textMuted}
-                    secureTextEntry
-                    autoCapitalize="none"
-                    autoCorrect={false}
                     autoComplete="password"
                     textContentType="password"
                     importantForAutofill="yes"
                     returnKeyType="done"
                     onSubmitEditing={() => void handleLogin()}
-                    style={[
-                      styles.input,
-                      {
-                        backgroundColor: p.bgElevated,
-                        borderColor: p.borderStrong,
-                        color: p.textPrimary,
-                      },
-                    ]}
                   />
                 </View>
               ) : null}
@@ -341,10 +370,18 @@ export default function LoginScreen() {
                   onPress={() => void handleOAuth('google')}
                   style={[
                     styles.oauthBtn,
-                    { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
+                    {
+                      backgroundColor: p.bgElevated,
+                      borderColor: p.borderStrong,
+                      opacity: oauthLoading !== null && oauthLoading !== 'google' ? 0.6 : 1,
+                    },
                   ]}
                 >
-                  <GoogleMark color={p.textPrimary} />
+                  {oauthLoading === 'google' ? (
+                    <ActivityIndicator size="small" color={p.accent} />
+                  ) : (
+                    <GoogleMark color={p.textPrimary} />
+                  )}
                   <Text style={[styles.oauthText, { color: p.textPrimary }]}>
                     Google
                   </Text>
@@ -355,10 +392,18 @@ export default function LoginScreen() {
                   onPress={() => void handleOAuth('github')}
                   style={[
                     styles.oauthBtn,
-                    { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
+                    {
+                      backgroundColor: p.bgElevated,
+                      borderColor: p.borderStrong,
+                      opacity: oauthLoading !== null && oauthLoading !== 'github' ? 0.6 : 1,
+                    },
                   ]}
                 >
-                  <GithubMark color={p.textPrimary} />
+                  {oauthLoading === 'github' ? (
+                    <ActivityIndicator size="small" color={p.accent} />
+                  ) : (
+                    <GithubMark color={p.textPrimary} />
+                  )}
                   <Text style={[styles.oauthText, { color: p.textPrimary }]}>
                     GitHub
                   </Text>

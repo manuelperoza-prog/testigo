@@ -13,8 +13,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LogOut, Plus, RefreshCw, Share2, ShieldCheck } from 'lucide-react-native';
+import { LogOut, Pencil, Plus, RefreshCw, Share2, ShieldCheck } from 'lucide-react-native';
 import { ConfirmModal } from '@/src/components/ConfirmModal';
+import { EditProfileModal } from '@/src/components/EditProfileModal';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
 import { supabase } from '@/src/lib/supabase';
@@ -64,6 +65,7 @@ export default function ProfileScreen() {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!session?.user) return;
@@ -262,6 +264,19 @@ export default function ProfileScreen() {
               {profile?.timezone ?? 'America/Caracas'}
             </Text>
           </View>
+          <Pressable
+            onPress={() => setEditProfileOpen(true)}
+            hitSlop={8}
+            style={[
+              styles.editBtn,
+              { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
+            ]}
+          >
+            <Pencil size={13} color={p.accent} strokeWidth={ICON_STROKE} />
+            <Text style={[styles.editBtnText, { color: p.textPrimary }]}>
+              EDITAR
+            </Text>
+          </Pressable>
         </View>
 
         {/* Compact System Metrics */}
@@ -592,6 +607,21 @@ export default function ProfileScreen() {
         update={updateInfo}
         onClose={() => setUpdateModalOpen(false)}
       />
+
+      {session?.user ? (
+        <EditProfileModal
+          visible={editProfileOpen}
+          userId={session.user.id}
+          profile={profile}
+          email={email}
+          onClose={() => setEditProfileOpen(false)}
+          onSaved={(updated) => {
+            setProfile(updated);
+            setFeedback({ kind: 'ok', text: 'Información de perfil actualizada.' });
+            void loadData();
+          }}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -623,6 +653,19 @@ const styles = StyleSheet.create({
     fontSize: TYPO.size.dotMd,
   },
   profileInfo: { flex: 1, gap: 2 },
+  editBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    borderWidth: 1,
+    borderRadius: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  editBtnText: {
+    fontFamily: TYPO.family.mono,
+    fontSize: TYPO.size.monoSm,
+  },
   name: {
     fontFamily: TYPO.family.sansBold,
     fontSize: TYPO.size.sansMd,

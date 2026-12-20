@@ -2,6 +2,7 @@ import '../global.css';
 import React, { useEffect, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
 import { useFonts } from 'expo-font';
@@ -16,6 +17,7 @@ import {
 } from '@expo-google-fonts/jetbrains-mono';
 import { DotGothic16_400Regular } from '@expo-google-fonts/dotgothic16';
 import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
+import { completeSupabaseAuthFromUrl } from '@/src/lib/authRedirect';
 import { supabase } from '@/src/lib/supabase';
 import {
   checkForAppUpdate,
@@ -103,6 +105,24 @@ export default function RootLayout() {
       sub.subscription.unsubscribe();
     };
   }, [setAuthInitialized, setProfile, setSession, setThemePreference]);
+
+  // Hydrate Supabase Auth sessions arriving via deep links (OAuth / password recovery)
+  useEffect(() => {
+    function handleDeepLink(url: string | null) {
+      if (!url) return;
+      void completeSupabaseAuthFromUrl(url).then((res) => {
+        if (res.handled && !res.error && res.type === 'recovery') {
+          router.push('/(auth)/reset-password');
+        }
+      });
+    }
+
+    Linking.getInitialURL().then(handleDeepLink).catch(() => {});
+    const linkSub = Linking.addEventListener('url', ({ url }) => handleDeepLink(url));
+    return () => {
+      linkSub.remove();
+    };
+  }, [router]);
 
   // Hide splash when fonts + auth state are ready
   useEffect(() => {

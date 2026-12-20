@@ -13,6 +13,7 @@ import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UserPlus } from 'lucide-react-native';
 import { AuthBackgroundDecor } from '@/src/components/AuthBackgroundDecor';
+import { PasswordInput } from '@/src/components/PasswordInput';
 import { TestigoLogo } from '@/src/components/TestigoLogo';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
@@ -161,27 +162,14 @@ export default function RegisterScreen() {
                 <Text style={[styles.label, { color: p.textMuted }]}>
                   CONTRASEÑA (MÍN. 6)
                 </Text>
-                <TextInput
+                <PasswordInput
                   ref={passwordInputRef}
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="••••••••"
-                  placeholderTextColor={p.textMuted}
-                  secureTextEntry
-                  autoCapitalize="none"
-                  autoCorrect={false}
                   autoComplete="new-password"
                   textContentType="newPassword"
                   returnKeyType="done"
                   onSubmitEditing={() => void handleRegister()}
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: p.bgElevated,
-                      borderColor: p.borderStrong,
-                      color: p.textPrimary,
-                    },
-                  ]}
                 />
               </View>
 
