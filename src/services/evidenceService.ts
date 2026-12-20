@@ -1,0 +1,188 @@
+import { supabase } from '@/src/lib/supabase';
+import { computeDelayMinutes } from '@/src/utils/dates';
+import type { HabitLogRow, HabitScope } from '@/src/services/habitService';
+
+export type ProofSource = 'live_camera' | 'recent_screenshot';
+
+export interface FeedItem {
+  log: HabitLogRow;
+  habitTitle: string;
+  authorName: string;
+  groupName: string | null;
+  signedPhotoUrl: string | null;
+  validCount: number;
+  rejectCount: number;
+  myVote: 'VALID' | 'REJECT' | null;
+  otherMembersCount: number;
+  isMine: boolean;
+}
+
+export function buildStoragePath(params: {
+  scope: HabitScope;
+  userId: string;
+  groupId: string | null;
+  logId: string;
+}): string {
+  const { scope, userId, groupId, logId } = params;
+  if (scope === 'PRIVATE') {
+    return `private/${userId}/${logId}.webp`;
+  }
+  if (scope === 'GROUP' && groupId) {
+    return `group/${groupId}/${userId}/${logId}.webp`;
+  }
+  return `personal/${userId}/${logId}.webp`;
+}
+
+export async function uploadProofAndCompleteLog(params: {
+  log: HabitLogRow;
+  habitScope: HabitScope;
+  compressedUri: string;
+  proofSource: ProofSource;
+  capturedAtIso: string;
+}): Promise<HabitLogRow> {
+  const { log, habitScope, compressedUri, proofSource, capturedAtIso } = params;
+
+  const storagePath = buildStoragePath({
+    scope: habitScope,
+    userId: log.user_id,
+    groupId: log.group_id,
+    logId: log.id,
+  });
+
+  // Read file URI into Blob/ArrayBuffer compatible with both RN and Web
+  const response = await fetch(compressedUri);
+  const blob = await response.blob();
+  const arrayBuffer = await blob.arrayBuffer();
+
+  const { error: uploadError } = await supabase.storage
+    .from('habit-proofs')
+    .upload(storagePath, arrayBuffer, {
+      contentType: 'image/webp',
+      upsert: true,
+    });
+
+  if (uploadError) {
+    throw new Error(`Error al subir evidencia: ${uploadError.message}`);
+  }
+
+  const now = new Date();
+  const delayMinutes = computeDelayMinutes(log.scheduled_at, now);
+  const votingExpiresAt =
+    habitScope === 'PRIVATE'
+      ? null
+      : new Date(now.getTime() + 12 * 60 * 60 * 1000).toISOString();
+
+  const { data, error: updateError } = await supabase
+    .from('habit_logs')
+    .update({
+      status: 'COMPLETED',
+      completed_at: now.toISOString(),
+      voting_expires_at: votingExpiresAt,
+      delay_minutes: delayMinutes,
+      photo_path: storagePath,
+      photo_captured_at: capturedAtIso,
+      proof_source: proofSource,
+    })
+    .eq('id', log.id)
+    .select()
+    .single();
+
+  if (updateError) {
+    throw new Error(`Evidencia subida pero falló actualizar el estado: ${updateError.message}`);
+  }
+
+  return data;
+}
+
+export async function fetchPhotosFeed(userId: string): Promise<FeedItem[]> {
+  const { data: logs, error: logsErr } = await supabase
+    .from('habit_logs')
+    .select('*')
+    .in('status', ['COMPLETED', 'FAILED'])
+    .order('created_at', { ascending: false })
+    .limit(40);
+
+  if (logsErr) throw logsErr;
+  if (!logs || logs.length === 0) return [];
+
+  const habitIds = Array.from(new Set(logs.map((l) => l.habit_id)));
+  const authorIds = Array.from(new Set(logs.map((l) => l.user_id)));
+  const groupIds = Array.from(
+    new Set(logs.map((l) => l.group_id).filter(Boolean) as string[])
+  );
+  const logIds = logs.map((l) => l.id);
+
+  const [habitsRes, profilesRes, groupsRes, votesRes, membersRes] = await Promise.all([
+    supabase.from('habits').select('id, title').in('id', habitIds),
+    supabase.from('profiles').select('id, display_name').in('id', authorIds),
+    groupIds.length > 0
+      ? supabase.from('groups').select('id, name').in('id', groupIds)
+      : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
+    supabase.from('evidence_votes').select('*').in('log_id', logIds),
+    groupIds.length > 0
+      ? supabase.from('group_members').select('group_id, user_id').in('group_id', groupIds)
+      : Promise.resolve({ data: [] as { group_id: string; user_id: string }[], error: null }),
+  ]);
+
+  const habitTitleMap = new Map((habitsRes.data ?? []).map((h) => [h.id, h.title]));
+  const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p.display_name]));
+  const groupNameMap = new Map((groupsRes.data ?? []).map((g) => [g.id, g.name]));
+
+  // Signed URLs for private storage bucket (1 hour TTL)
+  const paths = logs.map((l) => l.photo_path).filter(Boolean) as string[];
+  const signedMap = new Map<string, string>();
+  if (paths.length > 0) {
+    const { data: signedList } = await supabase.storage
+      .from('habit-proofs')
+      .createSignedUrls(paths, 3600);
+    for (const entry of signedList ?? []) {
+      if (entry.path && entry.signedUrl) {
+        signedMap.set(entry.path, entry.signedUrl);
+      }
+    }
+  }
+
+  // Fallback peer count for PERSONAL habits without group_id
+  const { data: myPeers } = await supabase
+    .from('group_members')
+    .select('user_id');
+  const globalPeerCount = Math.max(
+    1,
+    new Set((myPeers ?? []).map((p) => p.user_id).filter((id) => id !== userId)).size
+  );
+
+  return logs.map((log) => {
+    const logVotes = (votesRes.data ?? []).filter((v) => v.log_id === log.id);
+    const validCount = logVotes.filter((v) => v.vote === 'VALID').length;
+    const rejectCount = logVotes.filter((v) => v.vote === 'REJECT').length;
+    const myVoteRow = logVotes.find((v) => v.voter_id === userId);
+
+    const groupMemberCount = log.group_id
+      ? (membersRes.data ?? []).filter((m) => m.group_id === log.group_id).length
+      : globalPeerCount + 1;
+    const otherMembersCount =
+      log.habit_scope === 'PRIVATE' ? 0 : Math.max(1, groupMemberCount - 1);
+
+    return {
+      log,
+      habitTitle: habitTitleMap.get(log.habit_id) ?? 'Hábito',
+      authorName: log.user_id === userId ? 'Tú' : (profileMap.get(log.user_id) ?? 'Miembro'),
+      groupName: log.group_id ? (groupNameMap.get(log.group_id) ?? 'Grupo') : null,
+      signedPhotoUrl: log.photo_path ? (signedMap.get(log.photo_path) ?? null) : null,
+      validCount,
+      rejectCount,
+      myVote: (myVoteRow?.vote as 'VALID' | 'REJECT') ?? null,
+      otherMembersCount,
+      isMine: log.user_id === userId,
+    };
+  });
+}
+
+export async function castEvidenceVote(logId: string, vote: 'VALID' | 'REJECT') {
+  const { data, error } = await supabase.functions.invoke('cast-evidence-vote', {
+    body: { log_id: logId, vote },
+  });
+  if (error) throw new Error(error.message || 'No se pudo registrar tu voto.');
+  if (data?.error) throw new Error(data.message || data.error);
+  return data;
+}

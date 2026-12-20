@@ -14,6 +14,7 @@ import { Bell, Flame, Plus } from 'lucide-react-native';
 import { DotMatrixHeatmap } from '@/src/components/DotMatrixHeatmap';
 import { HabitRoutineCard } from '@/src/components/HabitRoutineCard';
 import { NotificationBellModal } from '@/src/components/NotificationBellModal';
+import { ProofCameraModal } from '@/src/components/ProofCameraModal';
 import { ProposalBanner } from '@/src/components/ProposalBanner';
 import {
   fetchMyGroupsAndFriends,
@@ -54,6 +55,7 @@ export default function TodayScreen() {
     Map<string, { completed: number; total: number; hasFail: boolean }>
   >(new Map());
   const [filter, setFilter] = useState<string>('all');
+  const [evidenceTarget, setEvidenceTarget] = useState<TodayHabitItem | null>(null);
 
   const loadData = useCallback(async () => {
     if (!session?.user) return;
@@ -131,10 +133,11 @@ export default function TodayScreen() {
   }
 
   function handleEvidencePress(item: TodayHabitItem) {
-    Alert.alert(
-      'Evidencia fotográfica',
-      `En la Fase 3 aquí se abrirá la cámara en vivo y validación EXIF (≤ 10 min) para "${item.habit.title}".`
-    );
+    if (!item.log) {
+      Alert.alert('Sincronizando', 'Espera un momento y desliza para recargar el día.');
+      return;
+    }
+    setEvidenceTarget(item);
   }
 
   const totalCount = todayItems.length;
@@ -393,6 +396,19 @@ export default function TodayScreen() {
         proposals={proposals}
         onApproveProposal={(id) => void handleProposalVote(id, 'APPROVED')}
         onRejectProposal={(id) => void handleProposalVote(id, 'REJECTED')}
+      />
+
+      <ProofCameraModal
+        visible={evidenceTarget !== null}
+        item={evidenceTarget}
+        onClose={() => setEvidenceTarget(null)}
+        onUploaded={() => {
+          void loadData();
+          Alert.alert(
+            'Evidencia subida',
+            'Tu hábito quedó completado. Revísalo en la pestaña Fotos.'
+          );
+        }}
       />
     </SafeAreaView>
   );

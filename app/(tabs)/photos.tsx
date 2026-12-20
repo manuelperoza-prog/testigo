@@ -1,16 +1,118 @@
-import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import {
+  Alert,
+  Image,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, ShieldAlert } from 'lucide-react-native';
+import { Camera, Lock, User, Users } from 'lucide-react-native';
+import { FailFeedCard } from '@/src/components/FailFeedCard';
+import { VoteBar } from '@/src/components/VoteBar';
+import {
+  castEvidenceVote,
+  fetchPhotosFeed,
+  type FeedItem,
+} from '@/src/services/evidenceService';
+import { useAppStore } from '@/src/store/useAppStore';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
 
+type FeedFilter = 'all' | 'fails' | 'votable' | 'private';
+
+const FILTERS: { id: FeedFilter; label: string }[] = [
+  { id: 'all', label: 'TODOS' },
+  { id: 'fails', label: 'FALLOS' },
+  { id: 'votable', label: 'POR VOTAR' },
+  { id: 'private', label: 'PRIVADAS' },
+];
+
 export default function PhotosScreen() {
   const p = usePalette();
+  const session = useAppStore((s) => s.session);
+
+  const [items, setItems] = useState<FeedItem[]>([]);
+  const [filter, setFilter] = useState<FeedFilter>('all');
+  const [refreshing, setRefreshing] = useState(false);
+  const [votingId, setVotingId] = useState<string | null>(null);
+
+  const loadFeed = useCallback(async () => {
+    if (!session?.user) return;
+    try {
+      const feed = await fetchPhotosFeed(session.user.id);
+      setItems(feed);
+    } catch (err) {
+      console.warn('Error loading feed:', err);
+    }
+  }, [session?.user]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFeed();
+    }, [loadFeed])
+  );
+
+  async function onRefresh() {
+    setRefreshing(true);
+    await loadFeed();
+    setRefreshing(false);
+  }
+
+  async function handleVote(logId: string, vote: 'VALID' | 'REJECT') {
+    setVotingId(logId);
+    try {
+      const res = await castEvidenceVote(logId, vote);
+      await loadFeed();
+      if (res?.status === 'FAILED') {
+        Alert.alert(
+          'Evidencia rechazada',
+          'Se alcanzó mayoría de votos "Trampa". El hábito pasó a FALLADO y la racha global se reinició a 0.'
+        );
+      }
+    } catch (err) {
+      Alert.alert(
+        'Error al votar',
+        err instanceof Error ? err.message : 'No se pudo registrar tu voto.'
+      );
+    } finally {
+      setVotingId(null);
+    }
+  }
+
+  const filtered = useMemo(() => {
+    return items.filter((item) => {
+      if (filter === 'all') return true;
+      if (filter === 'fails') return item.log.status === 'FAILED';
+      if (filter === 'private') return item.log.habit_scope === 'PRIVATE';
+      if (filter === 'votable') {
+        return (
+          item.log.status === 'COMPLETED' &&
+          !item.isMine &&
+          item.log.habit_scope !== 'PRIVATE'
+        );
+      }
+      return true;
+    });
+  }, [items, filter]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void onRefresh()}
+            tintColor={p.accent}
+          />
+        }
+      >
         <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
           <Text style={[styles.eyebrow, { color: p.textMuted }]}>
             SOLO LECTURA · VOTACIÓN 12H
@@ -18,40 +120,197 @@ export default function PhotosScreen() {
           <Text style={[styles.title, { color: p.textPrimary }]}>Fotos</Text>
         </View>
 
-        <View
-          style={[
-            styles.failPreview,
-            {
-              backgroundColor: p.contrastSoft,
-              borderLeftColor: p.contrastBase,
-            },
-          ]}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
         >
-          <View style={styles.failHead}>
-            <ShieldAlert size={14} color={p.contrastBase} strokeWidth={ICON_STROKE} />
-            <Text style={[styles.eyebrow, { color: p.contrastBase }]}>
-              TARJETA GRANDE DE FALLO · EJEMPLO
-            </Text>
-          </View>
-          <Text style={[styles.failTitle, { color: p.textPrimary }]}>
-            Sin fallos registrados aún
-          </Text>
-          <Text style={[styles.body, { color: p.textSecondary }]}>
-            En la Fase 3 verás aquí el feed cronológico de evidencias (WebP
-            comprimido), votación de 12 horas (Cumplió / Trampa) y las tarjetas
-            críticas generadas por timeout o rechazo grupal.
-          </Text>
-        </View>
+          {FILTERS.map((f) => {
+            const active = filter === f.id;
+            return (
+              <Pressable
+                key={f.id}
+                onPress={() => setFilter(f.id)}
+                style={[
+                  styles.filterPill,
+                  {
+                    backgroundColor: active ? p.accent : 'transparent',
+                    borderColor: active ? p.accent : p.borderHairline,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.filterText,
+                    { color: active ? p.onAccent : p.textSecondary },
+                  ]}
+                >
+                  {f.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-        <View style={[styles.empty, { borderTopColor: p.borderHairline }]}>
-          <Camera size={22} color={p.accent} strokeWidth={ICON_STROKE} />
-          <Text style={[styles.emptyTitle, { color: p.textPrimary }]}>
-            La subida ocurre siempre en Hoy
-          </Text>
-          <Text style={[styles.bodyCenter, { color: p.textSecondary }]}>
-            Esta pestaña es exclusiva para auditar evidencias, revisar tus
-            registros privados y votar en los grupos.
-          </Text>
+        <View style={styles.feedStack}>
+          {filtered.length === 0 ? (
+            <View
+              style={[
+                styles.empty,
+                { backgroundColor: p.bgElevated, borderColor: p.borderHairline },
+              ]}
+            >
+              <Camera size={22} color={p.accent} strokeWidth={ICON_STROKE} />
+              <Text style={[styles.emptyTitle, { color: p.textPrimary }]}>
+                Aún no hay evidencias en esta vista
+              </Text>
+              <Text style={[styles.emptyBody, { color: p.textSecondary }]}>
+                La subida de fotos ocurre siempre en la pestaña Hoy. Aquí verás
+                las evidencias de tus grupos, tus privadas y las tarjetas de
+                FALLO.
+              </Text>
+            </View>
+          ) : (
+            filtered.map((item) => {
+              if (item.log.status === 'FAILED') {
+                return <FailFeedCard key={item.log.id} item={item} />;
+              }
+
+              const isPriv = item.log.habit_scope === 'PRIVATE';
+              const isPers = item.log.habit_scope === 'PERSONAL';
+              const ScopeIcon = isPriv ? Lock : isPers ? User : Users;
+              const delayLabel =
+                item.log.delay_minutes > 0
+                  ? `+${item.log.delay_minutes} MIN`
+                  : 'A TIEMPO';
+              const srcLabel =
+                item.log.proof_source === 'recent_screenshot'
+                  ? 'CAPTURA RECIENTE'
+                  : 'CÁMARA EN VIVO';
+
+              return (
+                <View
+                  key={item.log.id}
+                  style={[
+                    styles.entry,
+                    { borderBottomColor: p.borderHairline },
+                  ]}
+                >
+                  <View style={styles.entryHead}>
+                    <View style={styles.authorRow}>
+                      <View
+                        style={[
+                          styles.avatar,
+                          {
+                            backgroundColor: p.bgElevated,
+                            borderColor: p.borderStrong,
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={[styles.avatarText, { color: p.textPrimary }]}
+                        >
+                          {item.authorName.charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[styles.authorName, { color: p.textPrimary }]}
+                          numberOfLines={1}
+                        >
+                          {item.authorName} · {item.habitTitle}
+                        </Text>
+                        <View style={styles.metaRow}>
+                          <ScopeIcon
+                            size={11}
+                            color={p.textMuted}
+                            strokeWidth={ICON_STROKE}
+                          />
+                          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                            {isPriv
+                              ? 'PRIVADO · SOLO TÚ'
+                              : isPers
+                              ? item.groupName
+                                ? `PERSONAL · ${item.groupName.toUpperCase()}`
+                                : 'PERSONAL · AMIGOS'
+                              : (item.groupName ?? 'GRUPO').toUpperCase()}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    <View
+                      style={[
+                        styles.delayBadge,
+                        {
+                          backgroundColor:
+                            item.log.delay_minutes > 0
+                              ? p.contrastSoft
+                              : p.accentSoft,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.eyebrow,
+                          {
+                            color:
+                              item.log.delay_minutes > 0
+                                ? p.contrastBase
+                                : p.accent,
+                          },
+                        ]}
+                      >
+                        {delayLabel}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.mediaBox,
+                      {
+                        backgroundColor: p.bgElevated,
+                        borderColor: p.borderHairline,
+                      },
+                    ]}
+                  >
+                    {item.signedPhotoUrl ? (
+                      <Image
+                        source={{ uri: item.signedPhotoUrl }}
+                        style={styles.photo}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <View style={styles.noPhoto}>
+                        <Camera
+                          size={22}
+                          color={p.textMuted}
+                          strokeWidth={ICON_STROKE}
+                        />
+                        <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                          CARGANDO EVIDENCIA
+                        </Text>
+                      </View>
+                    )}
+                    <View style={styles.mediaTagWrap}>
+                      <View style={styles.mediaTag}>
+                        <Text style={styles.mediaTagText}>{srcLabel}</Text>
+                      </View>
+                    </View>
+                  </View>
+
+                  {!item.isMine && !isPriv ? (
+                    <VoteBar
+                      item={item}
+                      busy={votingId === item.log.id}
+                      onVote={(id, vote) => void handleVote(id, vote)}
+                    />
+                  ) : null}
+                </View>
+              );
+            })
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -60,7 +319,7 @@ export default function PhotosScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { paddingHorizontal: 20, paddingBottom: 28 },
+  scroll: { paddingHorizontal: 20, paddingBottom: 32 },
   header: {
     paddingTop: 12,
     paddingBottom: 16,
@@ -70,49 +329,124 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: TYPO.family.mono,
     fontSize: TYPO.size.monoSm,
-    letterSpacing: 0.9,
+    letterSpacing: 0.7,
   },
   title: {
     fontFamily: TYPO.family.sansBold,
     fontSize: TYPO.size.sansLg,
     letterSpacing: -0.5,
   },
-  failPreview: {
-    marginTop: 18,
-    padding: 16,
-    borderLeftWidth: 3,
-    borderRadius: 6,
+  filterRow: {
+    paddingVertical: 14,
     gap: 6,
   },
-  failHead: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+  filterPill: {
+    borderWidth: 1,
+    borderRadius: 99,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
   },
-  failTitle: {
-    fontFamily: TYPO.family.sansBold,
-    fontSize: TYPO.size.sansMd,
+  filterText: {
+    fontFamily: TYPO.family.mono,
+    fontSize: TYPO.size.monoSm,
   },
-  body: {
-    fontFamily: TYPO.family.sans,
-    fontSize: TYPO.size.sansSm,
-    lineHeight: 19,
+  feedStack: {
+    gap: 16,
   },
   empty: {
-    marginTop: 22,
-    paddingTop: 24,
-    borderTopWidth: 1,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 22,
     alignItems: 'center',
     gap: 8,
   },
   emptyTitle: {
-    fontFamily: TYPO.family.sansSemi,
+    fontFamily: TYPO.family.sansBold,
     fontSize: TYPO.size.sansMd,
+    textAlign: 'center',
   },
-  bodyCenter: {
+  emptyBody: {
     fontFamily: TYPO.family.sans,
     fontSize: TYPO.size.sansSm,
     textAlign: 'center',
     lineHeight: 19,
+  },
+  entry: {
+    paddingBottom: 18,
+    borderBottomWidth: 1,
+    gap: 10,
+  },
+  entryHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  authorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    flex: 1,
+  },
+  avatar: {
+    width: 34,
+    height: 34,
+    borderRadius: 99,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    fontFamily: TYPO.family.monoSemi,
+    fontSize: TYPO.size.monoMd,
+  },
+  authorName: {
+    fontFamily: TYPO.family.sansSemi,
+    fontSize: TYPO.size.sansSm,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 2,
+  },
+  delayBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  mediaBox: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: 10,
+    borderWidth: 1,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  photo: {
+    width: '100%',
+    height: '100%',
+  },
+  noPhoto: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  mediaTagWrap: {
+    position: 'absolute',
+    left: 10,
+    bottom: 10,
+  },
+  mediaTag: {
+    backgroundColor: 'rgba(9, 9, 13, 0.82)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 4,
+  },
+  mediaTagText: {
+    color: '#F4F4F8',
+    fontFamily: TYPO.family.mono,
+    fontSize: TYPO.size.monoSm,
   },
 });

@@ -53,15 +53,15 @@ AppTestigo/
 │   ├── (auth)/                 # login.tsx, register.tsx, permissions-onboarding.tsx
 │   └── (tabs)/                 # Hoy, Fotos, Widget, Perfil
 ├── src/
-│   ├── components/             # DotMatrixHeatmap, HabitRoutineCard, ProposalBanner, NotificationBellModal
-│   ├── lib/supabase.ts         # Cliente tipado Supabase + AsyncStorage
-│   ├── services/               # groupService.ts, habitService.ts
+│   ├── components/             # DotMatrixHeatmap, HabitRoutineCard, ProposalBanner, NotificationBellModal, ProofCameraModal, FailFeedCard, VoteBar
+│   ├── lib/                    # supabase.ts, imageValidator.ts
+│   ├── services/               # groupService.ts, habitService.ts, evidenceService.ts
 │   ├── store/useAppStore.ts    # Zustand (sesión, perfil, tema persistente, modal campana)
 │   ├── theme/                  # tokens.ts y usePalette.ts
 │   ├── types/database.ts       # Tipos generados desde Supabase
 │   └── utils/dates.ts          # Fechas locales, UTC deadlines, códigos TST-XXXX y matriz 56D
 └── supabase/
-    ├── functions/              # join-group-by-code, propose-or-approve-group-habit
+    ├── functions/              # join-group-by-code, propose-or-approve-group-habit, cast-evidence-vote
     └── migrations/             # 0001_init.sql .. 0004_group_proposal_trigger.sql
 ```
 
@@ -118,6 +118,6 @@ Configúralos en **Settings → Secrets and variables → Actions** del reposito
 
 - [x] **Fase 1 — Base, Auth, Tema y Supabase:** Expo Prebuild SDK 58, 4 pestañas, tema Obsidian/Alabaster (Violet) persistente, Auth (login/registro), migraciones SQL con los 3 tipos de hábito (`PRIVATE` / `PERSONAL` / `GROUP`) y RLS sin advertencias de seguridad (`get_advisors`), tipos TypeScript generados, `tsc --noEmit` y `expo prebuild` (Android) verificados.
 - [x] **Fase 2 — Grupos, Hábitos y Dashboard (`Hoy`):** creación/unión de grupos por código único (`TST-XXXX`, Edge Function `join-group-by-code`), límites 3/5, creación de hábitos en sus 3 ámbitos (`PRIVATE` máx. 3, `PERSONAL` sin tope, `GROUP` por consenso unánime vía Edge Function `propose-or-approve-group-habit` + trigger de notificaciones), botón `Luego` en propuestas y dashboard `Hoy` + `Perfil` conectados en vivo a Supabase.
-- [ ] **Fase 3 — Evidencia fotográfica, Feed (`Fotos`) y Votación 12h:** cámara en vivo, validación EXIF `<= 10 min`, compresión WebP, Storage privado, votación con confirmación y tarjetas grandes de `FALLO`.
+- [x] **Fase 3 — Evidencia fotográfica, Feed (`Fotos`) y Votación 12h:** cámara en vivo (`expo-camera`), capturas recientes validadas (`<= 10 min` vía EXIF / `creationTime`), compresión WebP (`<= 1080px`, `0.75`), Storage privado `habit-proofs` con signed URLs, feed `Fotos`, Edge Function `cast-evidence-vote`, votación 12h con confirmación decisiva y tarjetas grandes de `FALLO`.
 - [ ] **Fase 4 — Motor invasivo nativo y Widget (en paralelo):** módulo nativo Kotlin (Android) y Swift (iOS: `AlarmKit` + `WidgetKit`).
 - [ ] **Fase 5 — Edge Functions, FCM, `pg_cron` y Resend:** 5 funciones Deno, generación diaria server-side, push en tiempo real, correo de respaldo y prueba E2E.
