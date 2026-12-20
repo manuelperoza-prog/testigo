@@ -66,8 +66,8 @@ AppTestigo/
 │   ├── types/database.ts       # Tipos generados desde Supabase
 │   └── utils/dates.ts          # Fechas locales, UTC deadlines, códigos TST-XXXX y matriz 56D
 └── supabase/
-    ├── functions/              # join-group-by-code, propose-or-approve-group-habit, cast-evidence-vote
-    └── migrations/             # 0001_init.sql .. 0004_group_proposal_trigger.sql
+    ├── functions/              # join-group-by-code, propose-or-approve-group-habit, cast-evidence-vote, snooze-habit-log, evaluate-overdue-habits
+    └── migrations/             # 0001_init.sql .. 0005_pg_cron_anti_cheat_and_streak.sql
 ```
 
 ---
@@ -125,4 +125,13 @@ Configúralos en **Settings → Secrets and variables → Actions** del reposito
 - [x] **Fase 2 — Grupos, Hábitos y Dashboard (`Hoy`):** creación/unión de grupos por código único (`TST-XXXX`, Edge Function `join-group-by-code`), límites 3/5, creación de hábitos en sus 3 ámbitos (`PRIVATE` máx. 3, `PERSONAL` sin tope, `GROUP` por consenso unánime vía Edge Function `propose-or-approve-group-habit` + trigger de notificaciones), botón `Luego` en propuestas y dashboard `Hoy` + `Perfil` conectados en vivo a Supabase.
 - [x] **Fase 3 — Evidencia fotográfica, Feed (`Fotos`) y Votación 12h:** cámara en vivo (`expo-camera`), capturas recientes validadas (`<= 10 min` vía EXIF / `creationTime`), compresión WebP (`<= 1080px`, `0.75`), Storage privado `habit-proofs` con signed URLs, feed `Fotos`, Edge Function `cast-evidence-vote`, votación 12h con confirmación decisiva y tarjetas grandes de `FALLO`.
 - [x] **Fase 4 — Motor invasivo nativo y Widget (en paralelo):** módulo local `modules/invasive-alarm` en Kotlin (Android: `AlarmManager`/`setAlarmClock` para `T-15..T+120`, `FullScreenAlarmActivity`, `OverlayService`, `BootCompletedReceiver`, `TestigoWidgetProvider`) y Swift (iOS: `UNUserNotificationCenter` crítico/time-sensitive, `WidgetKitBridge` con App Group), pantalla `alarm-takeover.tsx`, onboarding de permisos nativos y pestaña `Widget` conectada en vivo.
-- [ ] **Fase 5 — Edge Functions, FCM, `pg_cron` y Resend:** 5 funciones Deno, generación diaria server-side, push en tiempo real, correo de respaldo y prueba E2E.
+- [x] **Fase 5 — Edge Functions, FCM, `pg_cron` y Resend:** desplegadas las 5 Edge Functions (`join-group-by-code`, `propose-or-approve-group-habit`, `cast-evidence-vote`, `snooze-habit-log`, `evaluate-overdue-habits`), programado el job `pg_cron` `testigo-evaluate-overdue-5m` (`*/5 * * * *`) con generación diaria anti-evasión, evaluación de timeouts, racha global automática y hooks listos para `FCM_SERVER_KEY` y `RESEND_API_KEY`.
+
+### Secrets opcionales de Edge Functions (Supabase Dashboard)
+
+| Secret | Uso |
+| :--- | :--- |
+| `FCM_SERVER_KEY` | Envío real de push FCM al aplazar o fallar un hábito |
+| `RESEND_API_KEY` | Correo de respaldo vía Resend ante fallos (`email_fallback_enabled`) |
+| `RESEND_FROM_EMAIL` | Remitente verificado en Resend (por defecto `Testigo <alertas@testigo.app>`) |
+| `CRON_SECRET` | Header `x-cron-secret` para invocar `evaluate-overdue-habits` desde cron externo |
