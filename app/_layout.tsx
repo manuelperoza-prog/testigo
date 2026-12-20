@@ -1,5 +1,5 @@
 import '../global.css';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -15,7 +15,12 @@ import {
   JetBrainsMono_600SemiBold,
 } from '@expo-google-fonts/jetbrains-mono';
 import { DotGothic16_400Regular } from '@expo-google-fonts/dotgothic16';
+import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
 import { supabase } from '@/src/lib/supabase';
+import {
+  checkForAppUpdate,
+  type UpdateCheckResult,
+} from '@/src/services/updateService';
 import { useAppStore } from '@/src/store/useAppStore';
 import { usePalette } from '@/src/theme/usePalette';
 
@@ -32,6 +37,7 @@ export default function RootLayout() {
   const setProfile = useAppStore((s) => s.setProfile);
   const setAuthInitialized = useAppStore((s) => s.setAuthInitialized);
   const setThemePreference = useAppStore((s) => s.setThemePreference);
+  const [availableUpdate, setAvailableUpdate] = useState<UpdateCheckResult | null>(null);
 
   const [fontsLoaded, fontError] = useFonts({
     PlusJakartaSans_400Regular,
@@ -120,6 +126,20 @@ export default function RootLayout() {
     }
   }, [authInitialized, fontsLoaded, fontError, session, segments, router]);
 
+  // Silent non-blocking update check against GitHub Releases when signed in
+  useEffect(() => {
+    if (!session) return;
+    let active = true;
+    checkForAppUpdate().then((res) => {
+      if (active && res.hasUpdate) {
+        setAvailableUpdate(res);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [session]);
+
   if (!authInitialized || (!fontsLoaded && !fontError)) {
     return null;
   }
@@ -153,6 +173,11 @@ export default function RootLayout() {
           }}
         />
       </Stack>
+      <UpdateAvailableModal
+        visible={availableUpdate !== null}
+        update={availableUpdate}
+        onClose={() => setAvailableUpdate(null)}
+      />
     </>
   );
 }

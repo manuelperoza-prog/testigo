@@ -13,10 +13,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LogOut, Plus, Share2, ShieldCheck } from 'lucide-react-native';
+import { LogOut, Plus, RefreshCw, Share2, ShieldCheck } from 'lucide-react-native';
 import { ConfirmModal } from '@/src/components/ConfirmModal';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
+import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
 import { supabase } from '@/src/lib/supabase';
+import {
+  checkForAppUpdate,
+  getCurrentAppVersion,
+  type UpdateCheckResult,
+} from '@/src/services/updateService';
 import {
   createGroup,
   fetchMyGroupsAndFriends,
@@ -55,6 +61,9 @@ export default function ProfileScreen() {
 
   const [leaveTarget, setLeaveTarget] = useState<GroupWithMembers | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!session?.user) return;
@@ -194,6 +203,22 @@ export default function ProfileScreen() {
       setFeedback({
         kind: 'ok',
         text: `Código del grupo "${group.name}": ${group.invite_code}`,
+      });
+    }
+  }
+
+  async function handleCheckUpdate() {
+    setCheckingUpdate(true);
+    setFeedback(null);
+    const res = await checkForAppUpdate();
+    setCheckingUpdate(false);
+    if (res.hasUpdate) {
+      setUpdateInfo(res);
+      setUpdateModalOpen(true);
+    } else if (res.message) {
+      setFeedback({
+        kind: res.status === 'up_to_date' ? 'ok' : 'error',
+        text: res.message,
       });
     }
   }
@@ -511,6 +536,30 @@ export default function ProfileScreen() {
           <Text style={[styles.eyebrow, { color: p.textMuted }]}>VER</Text>
         </Pressable>
 
+        {/* Version & GitHub Releases Update Checker */}
+        <Pressable
+          disabled={checkingUpdate}
+          onPress={() => void handleCheckUpdate()}
+          style={[styles.linkRow, { borderBottomColor: p.borderHairline }]}
+        >
+          <View style={styles.linkLeft}>
+            <RefreshCw size={18} color={p.accent} strokeWidth={ICON_STROKE} />
+            <View>
+              <Text style={[styles.linkText, { color: p.textPrimary }]}>
+                Buscar actualizaciones
+              </Text>
+              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                TESTIGO v{getCurrentAppVersion()} · GITHUB RELEASES
+              </Text>
+            </View>
+          </View>
+          {checkingUpdate ? (
+            <ActivityIndicator size="small" color={p.accent} />
+          ) : (
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>REVISAR</Text>
+          )}
+        </Pressable>
+
         {/* Sign Out */}
         <Pressable
           onPress={() => void handleSignOut()}
@@ -536,6 +585,12 @@ export default function ProfileScreen() {
         busy={leaving}
         onCancel={() => setLeaveTarget(null)}
         onConfirm={() => void confirmLeave()}
+      />
+
+      <UpdateAvailableModal
+        visible={updateModalOpen}
+        update={updateInfo}
+        onClose={() => setUpdateModalOpen(false)}
       />
     </SafeAreaView>
   );

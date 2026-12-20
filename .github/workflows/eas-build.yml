@@ -1,10 +1,10 @@
-name: EAS Build
+name: EAS Build & GitHub Release
 
 on:
   workflow_dispatch:
     inputs:
       platform:
-        description: Plataforma a compilar
+        description: Plataforma a compilar con EAS Build
         type: choice
         default: all
         options:
@@ -19,22 +19,28 @@ on:
           - development
           - preview
           - production
+      create_release:
+        description: Crear GitHub Release automáticamente
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  eas-build:
-    name: Trigger EAS Build
+  build-and-release:
+    name: Build with EAS (Android & iOS) & Publish Release
     runs-on: ubuntu-latest
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Check EXPO_TOKEN
         id: check
@@ -64,9 +70,41 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: npm ci --legacy-peer-deps
 
-      - name: Run EAS Build
+      - name: Determine release metadata
+        id: meta
+        run: |
+          REF_NAME="${{ github.ref_name }}"
+          IS_TAG="false"
+          IS_PRERELEASE="false"
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            IS_TAG="true"
+            if [[ "$REF_NAME" == *-* ]]; then
+              IS_PRERELEASE="true"
+            fi
+          fi
+          echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "is_tag=$IS_TAG" >> "$GITHUB_OUTPUT"
+          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+
+      - name: Trigger EAS Build (Android & iOS)
         if: steps.check.outputs.configured == 'true'
         run: |
           PLATFORM="${{ github.event.inputs.platform || 'all' }}"
-          PROFILE="${{ github.event.inputs.profile || 'preview' }}"
+          if [ "${{ steps.meta.outputs.is_tag }}" == "true" ]; then
+            PROFILE="production"
+          else
+            PROFILE="${{ github.event.inputs.profile || 'preview' }}"
+          fi
           eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait
+
+      - name: Create GitHub Release on tag v*
+        if: steps.meta.outputs.is_tag == 'true' || github.event.inputs.create_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Testigo ${{ steps.meta.outputs.tag }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          body: |
+            Compilación iniciada automáticamente en **EAS Build** (Android APK e iOS).
+            Cuando EAS finalice, adjunta el `.apk` en este release para descarga directa o usa el enlace de tu dashboard en Expo.
