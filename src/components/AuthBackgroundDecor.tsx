@@ -10,7 +10,7 @@ import { usePalette } from '@/src/theme/usePalette';
 export function AuthBackgroundDecor() {
   const p = usePalette();
   const stroke = p.accent;
-  const opacity = p.mode === 'dark' ? 0.14 : 0.11;
+  const opacity = p.mode === 'dark' ? 0.11 : 0.09;
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -51,7 +51,7 @@ export function AuthBackgroundDecor() {
 
       {/* Bottom-right: Mountain range + climber + summit flag */}
       <View style={styles.bottomRight}>
-        <Svg width={180} height={140} viewBox="0 0 180 140" fill="none" opacity={opacity + 0.04}>
+        <Svg width={180} height={140} viewBox="0 0 180 140" fill="none" opacity={opacity}>
           <Path d="M10 132L76 42L116 96L142 64L174 132" stroke={stroke} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
           <Path d="M62 61L76 68L88 58" stroke={stroke} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
           {/* Flag */}

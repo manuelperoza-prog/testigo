@@ -2,7 +2,7 @@
   "expo": {
     "name": "Testigo",
     "slug": "testigo",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "testigo",
@@ -18,8 +18,9 @@
     },
     "android": {
       "package": "com.testigo.app",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
-        "backgroundColor": "#09090D",
+        "backgroundColor": "#8B5CF6",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -67,6 +68,8 @@
       "typedRoutes": true
     },
     "extra": {
+      "supabaseUrl": "https://xrufzelqfchrdrahvivs.supabase.co",
+      "supabasePublishableKey": "sb_publishable_fFqUKPAbqwMf-I-2jy8x-Q_ydExbp7J",
       "router": {
         "asyncRoutes": {
           "web": true

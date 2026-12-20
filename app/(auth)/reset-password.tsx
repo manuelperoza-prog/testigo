@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -19,6 +19,7 @@ import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
 export default function ResetPasswordScreen() {
   const p = usePalette();
   const router = useRouter();
+  const confirmInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [loading, setLoading] = useState(false);
@@ -47,120 +48,139 @@ export default function ResetPasswordScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.container}
-      >
-        <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
-          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-            NUEVA CONTRASEÑA
-          </Text>
-          <Text style={[styles.title, { color: p.textPrimary }]}>
-            Restablecer acceso
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          {error ? (
-            <View
-              style={[
-                styles.banner,
-                { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
-              ]}
-            >
-              <Text style={[styles.bannerText, { color: p.contrastBase }]}>
-                {error}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View style={styles.inner}>
+            <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
+              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                NUEVA CONTRASEÑA
+              </Text>
+              <Text style={[styles.title, { color: p.textPrimary }]}>
+                Restablecer acceso
               </Text>
             </View>
-          ) : null}
 
-          {done ? (
-            <>
-              <View
-                style={[
-                  styles.banner,
-                  { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
-                ]}
-              >
-                <Text style={[styles.bannerText, { color: p.accent }]}>
-                  Contraseña actualizada correctamente.
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => router.replace('/(tabs)')}
-                style={[styles.submitBtn, { backgroundColor: p.accent }]}
-              >
-                <Text style={[styles.submitText, { color: p.onAccent }]}>
-                  Entrar a Testigo
-                </Text>
-              </Pressable>
-            </>
-          ) : (
-            <>
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: p.textMuted }]}>
-                  NUEVA CONTRASEÑA
-                </Text>
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="••••••••"
-                  placeholderTextColor={p.textMuted}
-                  secureTextEntry
+            <View style={styles.form}>
+              {error ? (
+                <View
                   style={[
-                    styles.input,
-                    {
-                      backgroundColor: p.bgElevated,
-                      borderColor: p.borderStrong,
-                      color: p.textPrimary,
-                    },
+                    styles.banner,
+                    { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
                   ]}
-                />
-              </View>
+                >
+                  <Text style={[styles.bannerText, { color: p.contrastBase }]}>
+                    {error}
+                  </Text>
+                </View>
+              ) : null}
 
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: p.textMuted }]}>
-                  CONFIRMAR CONTRASEÑA
-                </Text>
-                <TextInput
-                  value={confirm}
-                  onChangeText={setConfirm}
-                  placeholder="••••••••"
-                  placeholderTextColor={p.textMuted}
-                  secureTextEntry
-                  style={[
-                    styles.input,
-                    {
-                      backgroundColor: p.bgElevated,
-                      borderColor: p.borderStrong,
-                      color: p.textPrimary,
-                    },
-                  ]}
-                />
-              </View>
-
-              <Pressable
-                onPress={() => void handleUpdatePassword()}
-                disabled={loading}
-                style={[
-                  styles.submitBtn,
-                  { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
-                ]}
-              >
-                {loading ? (
-                  <ActivityIndicator color={p.onAccent} />
-                ) : (
-                  <>
-                    <KeyRound size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
-                    <Text style={[styles.submitText, { color: p.onAccent }]}>
-                      Guardar contraseña
+              {done ? (
+                <>
+                  <View
+                    style={[
+                      styles.banner,
+                      { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
+                    ]}
+                  >
+                    <Text style={[styles.bannerText, { color: p.accent }]}>
+                      Contraseña actualizada correctamente.
                     </Text>
-                  </>
-                )}
-              </Pressable>
-            </>
-          )}
-        </View>
+                  </View>
+                  <Pressable
+                    onPress={() => router.replace('/(tabs)')}
+                    style={[styles.submitBtn, { backgroundColor: p.accent }]}
+                  >
+                    <Text style={[styles.submitText, { color: p.onAccent }]}>
+                      Entrar a Testigo
+                    </Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <View style={styles.field}>
+                    <Text style={[styles.label, { color: p.textMuted }]}>
+                      NUEVA CONTRASEÑA
+                    </Text>
+                    <TextInput
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder="••••••••"
+                      placeholderTextColor={p.textMuted}
+                      secureTextEntry
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      returnKeyType="next"
+                      onSubmitEditing={() => confirmInputRef.current?.focus()}
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: p.bgElevated,
+                          borderColor: p.borderStrong,
+                          color: p.textPrimary,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <View style={styles.field}>
+                    <Text style={[styles.label, { color: p.textMuted }]}>
+                      CONFIRMAR CONTRASEÑA
+                    </Text>
+                    <TextInput
+                      ref={confirmInputRef}
+                      value={confirm}
+                      onChangeText={setConfirm}
+                      placeholder="••••••••"
+                      placeholderTextColor={p.textMuted}
+                      secureTextEntry
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="new-password"
+                      textContentType="newPassword"
+                      returnKeyType="done"
+                      onSubmitEditing={() => void handleUpdatePassword()}
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: p.bgElevated,
+                          borderColor: p.borderStrong,
+                          color: p.textPrimary,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <Pressable
+                    onPress={() => void handleUpdatePassword()}
+                    disabled={loading}
+                    style={[
+                      styles.submitBtn,
+                      { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
+                    ]}
+                  >
+                    {loading ? (
+                      <ActivityIndicator color={p.onAccent} />
+                    ) : (
+                      <>
+                        <KeyRound size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
+                        <Text style={[styles.submitText, { color: p.onAccent }]}>
+                          Guardar contraseña
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                </>
+              )}
+            </View>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -169,9 +189,16 @@ export default function ResetPasswordScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 64,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inner: {
+    width: '100%',
+    maxWidth: 440,
   },
   header: {
     paddingBottom: 20,

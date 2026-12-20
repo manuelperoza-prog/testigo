@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -57,6 +57,7 @@ function GithubMark({ color }: { color: string }) {
 
 export default function LoginScreen() {
   const p = usePalette();
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'password' | 'email'>('password');
@@ -131,13 +132,14 @@ export default function LoginScreen() {
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
       <AuthBackgroundDecor />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior="padding"
         style={{ flex: 1 }}
       >
         <ScrollView
           contentContainerStyle={styles.container}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         >
           <View style={styles.inner}>
             <View style={[styles.brandSection, { borderBottomColor: p.borderHairline }]}>
@@ -235,7 +237,19 @@ export default function LoginScreen() {
                   placeholder="tu@correo.com"
                   placeholderTextColor={p.textMuted}
                   autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="emailAddress"
+                  importantForAutofill="yes"
                   keyboardType="email-address"
+                  returnKeyType={mode === 'password' ? 'next' : 'done'}
+                  onSubmitEditing={() => {
+                    if (mode === 'password') {
+                      passwordInputRef.current?.focus();
+                    } else {
+                      void handleLogin();
+                    }
+                  }}
                   style={[
                     styles.input,
                     {
@@ -262,11 +276,19 @@ export default function LoginScreen() {
                     </Link>
                   </View>
                   <TextInput
+                    ref={passwordInputRef}
                     value={password}
                     onChangeText={setPassword}
                     placeholder="••••••••"
                     placeholderTextColor={p.textMuted}
                     secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="password"
+                    textContentType="password"
+                    importantForAutofill="yes"
+                    returnKeyType="done"
+                    onSubmitEditing={() => void handleLogin()}
                     style={[
                       styles.input,
                       {
@@ -368,7 +390,8 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     paddingHorizontal: 24,
-    paddingVertical: 28,
+    paddingTop: 28,
+    paddingBottom: 64,
     justifyContent: 'center',
     alignItems: 'center',
   },

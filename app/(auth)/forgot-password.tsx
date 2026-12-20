@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -55,109 +56,121 @@ export default function ForgotPasswordScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
       <AuthBackgroundDecor />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.container}
-      >
-        <Pressable onPress={() => router.back()} style={styles.backRow}>
-          <ArrowLeft size={16} color={p.textSecondary} strokeWidth={ICON_STROKE} />
-          <Text style={[styles.backText, { color: p.textSecondary }]}>
-            Volver al inicio
-          </Text>
-        </Pressable>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View style={styles.inner}>
+            <Pressable onPress={() => router.back()} style={styles.backRow}>
+              <ArrowLeft size={16} color={p.textSecondary} strokeWidth={ICON_STROKE} />
+              <Text style={[styles.backText, { color: p.textSecondary }]}>
+                Volver al inicio
+              </Text>
+            </Pressable>
 
-        <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
-          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-            RECUPERACIÓN DE CUENTA
-          </Text>
-          <Text style={[styles.title, { color: p.textPrimary }]}>
-            Recuperar contraseña
-          </Text>
-          <Text style={[styles.subtitle, { color: p.textSecondary }]}>
-            Te enviaremos un enlace seguro para establecer una nueva contraseña.
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          {error ? (
-            <View
-              style={[
-                styles.banner,
-                { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
-              ]}
-            >
-              <Text style={[styles.bannerText, { color: p.contrastBase }]}>
-                {error}
+            <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
+              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                RECUPERACIÓN DE CUENTA
+              </Text>
+              <Text style={[styles.title, { color: p.textPrimary }]}>
+                Recuperar contraseña
+              </Text>
+              <Text style={[styles.subtitle, { color: p.textSecondary }]}>
+                Te enviaremos un enlace seguro para establecer una nueva contraseña.
               </Text>
             </View>
-          ) : null}
 
-          {sent ? (
-            <View
-              style={[
-                styles.banner,
-                { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
-              ]}
-            >
-              <Text style={[styles.bannerText, { color: p.accent }]}>
-                Enlace enviado a {email.trim().toLowerCase()}. Revisa tu bandeja
-                de entrada o spam para crear una nueva contraseña.
-              </Text>
-            </View>
-          ) : (
-            <>
-              <View style={styles.field}>
-                <Text style={[styles.label, { color: p.textMuted }]}>CORREO</Text>
-                <TextInput
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="tu@correo.com"
-                  placeholderTextColor={p.textMuted}
-                  autoCapitalize="none"
-                  keyboardType="email-address"
+            <View style={styles.form}>
+              {error ? (
+                <View
                   style={[
-                    styles.input,
-                    {
-                      backgroundColor: p.bgElevated,
-                      borderColor: p.borderStrong,
-                      color: p.textPrimary,
-                    },
+                    styles.banner,
+                    { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
                   ]}
-                />
-              </View>
+                >
+                  <Text style={[styles.bannerText, { color: p.contrastBase }]}>
+                    {error}
+                  </Text>
+                </View>
+              ) : null}
 
-              <Pressable
-                onPress={() => void handleReset()}
-                disabled={loading}
-                style={[
-                  styles.submitBtn,
-                  { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
-                ]}
-              >
-                {loading ? (
-                  <ActivityIndicator color={p.onAccent} />
-                ) : (
-                  <>
-                    <Mail size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
-                    <Text style={[styles.submitText, { color: p.onAccent }]}>
-                      Enviar enlace de recuperación
+              {sent ? (
+                <View
+                  style={[
+                    styles.banner,
+                    { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
+                  ]}
+                >
+                  <Text style={[styles.bannerText, { color: p.accent }]}>
+                    Enlace enviado a {email.trim().toLowerCase()}. Revisa tu bandeja
+                    de entrada o spam para crear una nueva contraseña.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <View style={styles.field}>
+                    <Text style={[styles.label, { color: p.textMuted }]}>CORREO</Text>
+                    <TextInput
+                      value={email}
+                      onChangeText={setEmail}
+                      placeholder="tu@correo.com"
+                      placeholderTextColor={p.textMuted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      autoComplete="email"
+                      textContentType="emailAddress"
+                      importantForAutofill="yes"
+                      keyboardType="email-address"
+                      returnKeyType="done"
+                      onSubmitEditing={() => void handleReset()}
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: p.bgElevated,
+                          borderColor: p.borderStrong,
+                          color: p.textPrimary,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <Pressable
+                    onPress={() => void handleReset()}
+                    disabled={loading}
+                    style={[
+                      styles.submitBtn,
+                      { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
+                    ]}
+                  >
+                    {loading ? (
+                      <ActivityIndicator color={p.onAccent} />
+                    ) : (
+                      <>
+                        <Mail size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
+                        <Text style={[styles.submitText, { color: p.onAccent }]}>
+                          Enviar enlace de recuperación
+                        </Text>
+                      </>
+                    )}
+                  </Pressable>
+                </>
+              )}
+
+              <View style={styles.footerRow}>
+                <Link href="/(auth)/login" asChild>
+                  <Pressable>
+                    <Text style={[styles.footerLink, { color: p.accent }]}>
+                      Ir a iniciar sesión
                     </Text>
-                  </>
-                )}
-              </Pressable>
-            </>
-          )}
-
-          <View style={styles.footerRow}>
-            <Link href="/(auth)/login" asChild>
-              <Pressable>
-                <Text style={[styles.footerLink, { color: p.accent }]}>
-                  Ir a iniciar sesión
-                </Text>
-              </Pressable>
-            </Link>
+                  </Pressable>
+                </Link>
+              </View>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -166,9 +179,16 @@ export default function ForgotPasswordScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 64,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inner: {
+    width: '100%',
+    maxWidth: 440,
   },
   backRow: {
     flexDirection: 'row',

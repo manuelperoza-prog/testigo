@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
+import React, { ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
-  Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -21,6 +21,8 @@ import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
 export default function RegisterScreen() {
   const p = usePalette();
   const router = useRouter();
+  const emailInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -62,138 +64,162 @@ export default function RegisterScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
       <AuthBackgroundDecor />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.container}
-      >
-        <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
-          <TestigoLogo size={46} bgColor={p.accent} />
-          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-            NUEVO PERFIL · TESTIGO
-          </Text>
-          <Text style={[styles.title, { color: p.textPrimary }]}>
-            Crear cuenta
-          </Text>
-          <Text style={[styles.subtitle, { color: p.textSecondary }]}>
-            Empieza con tus hábitos privados (máx. 3) o personales, y únete a grupos de hasta 5 personas.
-          </Text>
-        </View>
-
-        <View style={styles.form}>
-          {error ? (
-            <View
-              style={[
-                styles.banner,
-                { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
-              ]}
-            >
-              <Text style={[styles.bannerText, { color: p.contrastBase }]}>{error}</Text>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={styles.container}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+        >
+          <View style={styles.inner}>
+            <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
+              <TestigoLogo size={46} bgColor={p.accent} />
+              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                NUEVO PERFIL · TESTIGO
+              </Text>
+              <Text style={[styles.title, { color: p.textPrimary }]}>
+                Crear cuenta
+              </Text>
+              <Text style={[styles.subtitle, { color: p.textSecondary }]}>
+                Empieza con tus hábitos privados (máx. 3) o personales, y únete a grupos de hasta 5 personas.
+              </Text>
             </View>
-          ) : null}
 
-          {info ? (
-            <View
-              style={[
-                styles.banner,
-                { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
-              ]}
-            >
-              <Text style={[styles.bannerText, { color: p.accent }]}>{info}</Text>
-            </View>
-          ) : null}
+            <View style={styles.form}>
+              {error ? (
+                <View
+                  style={[
+                    styles.banner,
+                    { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
+                  ]}
+                >
+                  <Text style={[styles.bannerText, { color: p.contrastBase }]}>{error}</Text>
+                </View>
+              ) : null}
 
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: p.textMuted }]}>NOMBRE</Text>
-            <TextInput
-              value={displayName}
-              onChangeText={setDisplayName}
-              placeholder="Ej. Carlos Mendoza"
-              placeholderTextColor={p.textMuted}
-              style={[
-                styles.input,
-                {
-                  backgroundColor: p.bgElevated,
-                  borderColor: p.borderStrong,
-                  color: p.textPrimary,
-                },
-              ]}
-            />
-          </View>
+              {info ? (
+                <View
+                  style={[
+                    styles.banner,
+                    { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
+                  ]}
+                >
+                  <Text style={[styles.bannerText, { color: p.accent }]}>{info}</Text>
+                </View>
+              ) : null}
 
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: p.textMuted }]}>CORREO</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="tu@correo.com"
-              placeholderTextColor={p.textMuted}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              style={[
-                styles.input,
-                {
-                  backgroundColor: p.bgElevated,
-                  borderColor: p.borderStrong,
-                  color: p.textPrimary,
-                },
-              ]}
-            />
-          </View>
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: p.textMuted }]}>NOMBRE</Text>
+                <TextInput
+                  value={displayName}
+                  onChangeText={setDisplayName}
+                  placeholder="Ej. Carlos Mendoza"
+                  placeholderTextColor={p.textMuted}
+                  autoComplete="name"
+                  textContentType="name"
+                  returnKeyType="next"
+                  onSubmitEditing={() => emailInputRef.current?.focus()}
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: p.bgElevated,
+                      borderColor: p.borderStrong,
+                      color: p.textPrimary,
+                    },
+                  ]}
+                />
+              </View>
 
-          <View style={styles.field}>
-            <Text style={[styles.label, { color: p.textMuted }]}>
-              CONTRASEÑA (MÍN. 6)
-            </Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="••••••••"
-              placeholderTextColor={p.textMuted}
-              secureTextEntry
-              style={[
-                styles.input,
-                {
-                  backgroundColor: p.bgElevated,
-                  borderColor: p.borderStrong,
-                  color: p.textPrimary,
-                },
-              ]}
-            />
-          </View>
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: p.textMuted }]}>CORREO</Text>
+                <TextInput
+                  ref={emailInputRef}
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="tu@correo.com"
+                  placeholderTextColor={p.textMuted}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="email"
+                  textContentType="emailAddress"
+                  importantForAutofill="yes"
+                  keyboardType="email-address"
+                  returnKeyType="next"
+                  onSubmitEditing={() => passwordInputRef.current?.focus()}
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: p.bgElevated,
+                      borderColor: p.borderStrong,
+                      color: p.textPrimary,
+                    },
+                  ]}
+                />
+              </View>
 
-          <Pressable
-            onPress={handleRegister}
-            disabled={loading}
-            style={[
-              styles.submitBtn,
-              { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
-            ]}
-          >
-            {loading ? (
-              <ActivityIndicator color={p.onAccent} />
-            ) : (
-              <>
-                <UserPlus size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
-                <Text style={[styles.submitText, { color: p.onAccent }]}>
-                  Registrarme
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: p.textMuted }]}>
+                  CONTRASEÑA (MÍN. 6)
                 </Text>
-              </>
-            )}
-          </Pressable>
+                <TextInput
+                  ref={passwordInputRef}
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="••••••••"
+                  placeholderTextColor={p.textMuted}
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  returnKeyType="done"
+                  onSubmitEditing={() => void handleRegister()}
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: p.bgElevated,
+                      borderColor: p.borderStrong,
+                      color: p.textPrimary,
+                    },
+                  ]}
+                />
+              </View>
 
-          <View style={styles.footerRow}>
-            <Text style={[styles.footerText, { color: p.textSecondary }]}>
-              ¿Ya tienes cuenta?
-            </Text>
-            <Link href="/(auth)/login" asChild>
-              <Pressable>
-                <Text style={[styles.footerLink, { color: p.accent }]}>
-                  Iniciar sesión
-                </Text>
+              <Pressable
+                onPress={handleRegister}
+                disabled={loading}
+                style={[
+                  styles.submitBtn,
+                  { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
+                ]}
+              >
+                {loading ? (
+                  <ActivityIndicator color={p.onAccent} />
+                ) : (
+                  <>
+                    <UserPlus size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
+                    <Text style={[styles.submitText, { color: p.onAccent }]}>
+                      Registrarme
+                    </Text>
+                  </>
+                )}
               </Pressable>
-            </Link>
+
+              <View style={styles.footerRow}>
+                <Text style={[styles.footerText, { color: p.textSecondary }]}>
+                  ¿Ya tienes cuenta?
+                </Text>
+                <Link href="/(auth)/login" asChild>
+                  <Pressable>
+                    <Text style={[styles.footerLink, { color: p.accent }]}>
+                      Iniciar sesión
+                    </Text>
+                  </Pressable>
+                </Link>
+              </View>
+            </View>
           </View>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -202,9 +228,16 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   container: {
-    flex: 1,
+    flexGrow: 1,
     paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 64,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inner: {
+    width: '100%',
+    maxWidth: 440,
   },
   header: {
     paddingBottom: 22,
