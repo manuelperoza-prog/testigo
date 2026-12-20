@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Modal,
   Platform,
@@ -13,6 +12,7 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import { Camera, Image as ImageIcon, Upload, X } from 'lucide-react-native';
+import { DotLoader } from '@/src/components/DotLoader';
 import {
   compressProofToWebP,
   parseExifTimestamp,
@@ -287,7 +287,7 @@ export function ProofCameraModal({
                     ]}
                   >
                     {busy ? (
-                      <ActivityIndicator color={p.onAccent} />
+                      <DotLoader color={p.onAccent} />
                     ) : (
                       <>
                         <Upload size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />

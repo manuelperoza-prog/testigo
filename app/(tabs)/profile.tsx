@@ -1,6 +1,5 @@
 import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { LogOut, Pencil, Plus, RefreshCw, Share2, ShieldCheck } from 'lucide-react-native';
 import { ConfirmModal } from '@/src/components/ConfirmModal';
+import { DotLoader, PixelRefreshBanner } from '@/src/components/DotLoader';
 import { EditProfileModal } from '@/src/components/EditProfileModal';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
@@ -242,11 +242,16 @@ export default function ProfileScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void onRefresh()}
-            tintColor={p.accent}
+            tintColor="transparent"
+            colors={['transparent']}
+            progressBackgroundColor="transparent"
+            progressViewOffset={-160}
           />
         }
       >
         <ScreenHeader title="Perfil" />
+
+        <PixelRefreshBanner visible={refreshing} label="SYNC PERFIL" />
 
         {/* Profile identity + streaks */}
         <View style={[styles.profileRow, { borderBottomColor: p.borderHairline }]}>
@@ -441,7 +446,7 @@ export default function ProfileScreen() {
               style={[styles.inlineBtn, { backgroundColor: p.accent }]}
             >
               {busy ? (
-                <ActivityIndicator color={p.onAccent} size="small" />
+                <DotLoader color={p.onAccent} />
               ) : (
                 <>
                   <Plus size={14} color={p.onAccent} strokeWidth={ICON_STROKE} />
@@ -569,7 +574,7 @@ export default function ProfileScreen() {
             </View>
           </View>
           {checkingUpdate ? (
-            <ActivityIndicator size="small" color={p.accent} />
+            <DotLoader color={p.accent} />
           ) : (
             <Text style={[styles.eyebrow, { color: p.textMuted }]}>REVISAR</Text>
           )}

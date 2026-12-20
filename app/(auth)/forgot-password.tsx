@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { ArrowLeft, Mail } from 'lucide-react-native';
 import { AuthBackgroundDecor } from '@/src/components/AuthBackgroundDecor';
+import { DotLoader } from '@/src/components/DotLoader';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
@@ -146,7 +146,7 @@ export default function ForgotPasswordScreen() {
                     ]}
                   >
                     {loading ? (
-                      <ActivityIndicator color={p.onAccent} />
+                      <DotLoader color={p.onAccent} />
                     ) : (
                       <>
                         <Mail size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />

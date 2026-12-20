@@ -11,6 +11,7 @@ import {
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Bell, Plus } from 'lucide-react-native';
+import { PixelRefreshBanner } from '@/src/components/DotLoader';
 import { DotMatrixHeatmap } from '@/src/components/DotMatrixHeatmap';
 import { HabitRoutineCard } from '@/src/components/HabitRoutineCard';
 import { NotificationBellModal } from '@/src/components/NotificationBellModal';
@@ -186,7 +187,10 @@ export default function TodayScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void onRefresh()}
-            tintColor={p.accent}
+            tintColor="transparent"
+            colors={['transparent']}
+            progressBackgroundColor="transparent"
+            progressViewOffset={-160}
           />
         }
       >
@@ -224,6 +228,8 @@ export default function TodayScreen() {
             </>
           }
         />
+
+        <PixelRefreshBanner visible={refreshing} label="SYNC HOY" />
 
         {/* Hero: Large % + 8-week GitHub-style matrix */}
         <View style={[styles.hero, { borderBottomColor: p.borderHairline }]}>

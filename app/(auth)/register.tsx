@@ -1,6 +1,5 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -13,6 +12,7 @@ import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UserPlus } from 'lucide-react-native';
 import { AuthBackgroundDecor } from '@/src/components/AuthBackgroundDecor';
+import { DotLoader } from '@/src/components/DotLoader';
 import { PasswordInput } from '@/src/components/PasswordInput';
 import { TestigoLogo } from '@/src/components/TestigoLogo';
 import { supabase } from '@/src/lib/supabase';
@@ -182,7 +182,7 @@ export default function RegisterScreen() {
                 ]}
               >
                 {loading ? (
-                  <ActivityIndicator color={p.onAccent} />
+                  <DotLoader color={p.onAccent} />
                 ) : (
                   <>
                     <UserPlus size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />

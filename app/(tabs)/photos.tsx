@@ -12,6 +12,7 @@ import {
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, Lock, User, Users } from 'lucide-react-native';
+import { PixelRefreshBanner } from '@/src/components/DotLoader';
 import { FailFeedCard } from '@/src/components/FailFeedCard';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { VoteBar } from '@/src/components/VoteBar';
@@ -110,11 +111,16 @@ export default function PhotosScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void onRefresh()}
-            tintColor={p.accent}
+            tintColor="transparent"
+            colors={['transparent']}
+            progressBackgroundColor="transparent"
+            progressViewOffset={-160}
           />
         }
       >
         <ScreenHeader title="Fotos" />
+
+        <PixelRefreshBanner visible={refreshing} label="SYNC FEED" />
 
         <ScrollView
           horizontal

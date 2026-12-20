@@ -1,6 +1,5 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -12,6 +11,7 @@ import {
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { KeyRound } from 'lucide-react-native';
+import { DotLoader } from '@/src/components/DotLoader';
 import { PasswordInput } from '@/src/components/PasswordInput';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
@@ -141,7 +141,7 @@ export default function ResetPasswordScreen() {
                     ]}
                   >
                     {loading ? (
-                      <ActivityIndicator color={p.onAccent} />
+                      <DotLoader color={p.onAccent} />
                     ) : (
                       <>
                         <KeyRound size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />

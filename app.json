@@ -2,7 +2,7 @@
   "expo": {
     "name": "Testigo",
     "slug": "testigo",
-    "version": "0.1.2",
+    "version": "0.1.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "testigo",

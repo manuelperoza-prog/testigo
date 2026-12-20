@@ -1,12 +1,12 @@
 import React from 'react';
 import {
-  ActivityIndicator,
   Modal,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { DotLoader } from '@/src/components/DotLoader';
 import { usePalette } from '@/src/theme/usePalette';
 import { TYPO } from '@/src/theme/tokens';
 
@@ -80,7 +80,7 @@ export function ConfirmModal({
               ]}
             >
               {busy ? (
-                <ActivityIndicator color={confirmFg} size="small" />
+                <DotLoader color={confirmFg} />
               ) : (
                 <Text style={[styles.btnText, { color: confirmFg }]}>
                   {confirmLabel}

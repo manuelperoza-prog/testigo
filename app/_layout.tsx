@@ -136,8 +136,11 @@ export default function RootLayout() {
     if (!authInitialized || (!fontsLoaded && !fontError)) return;
     const segs = segments as string[];
     const inAuthGroup = segs[0] === '(auth)';
+    const inAuthCallback = segs[0] === 'auth';
     const allowedAuthWhileSignedIn =
       segs[1] === 'permissions-onboarding' || segs[1] === 'reset-password';
+
+    if (inAuthCallback) return;
 
     if (!session && !inAuthGroup) {
       router.replace('/(auth)/login');
@@ -174,6 +177,7 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(auth)" />
+        <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="create-habit"

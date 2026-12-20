@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Pressable,
@@ -11,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { KeyRound, Save, X } from 'lucide-react-native';
+import { DotLoader } from '@/src/components/DotLoader';
 import { PasswordInput } from '@/src/components/PasswordInput';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
@@ -347,7 +347,7 @@ export function EditProfileModal({
                 ]}
               >
                 {saving ? (
-                  <ActivityIndicator size="small" color={p.onAccent} />
+                  <DotLoader color={p.onAccent} />
                 ) : (
                   <>
                     <Save size={15} color={p.onAccent} strokeWidth={ICON_STROKE} />

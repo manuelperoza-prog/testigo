@@ -1,6 +1,5 @@
 import React, { ComponentRef, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -17,6 +16,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { LogIn, Mail } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
 import { AuthBackgroundDecor } from '@/src/components/AuthBackgroundDecor';
+import { DotLoader } from '@/src/components/DotLoader';
 import { PasswordInput } from '@/src/components/PasswordInput';
 import { TestigoLogo } from '@/src/components/TestigoLogo';
 import { completeSupabaseAuthFromUrl } from '@/src/lib/authRedirect';
@@ -339,7 +339,7 @@ export default function LoginScreen() {
                 ]}
               >
                 {loading ? (
-                  <ActivityIndicator color={p.onAccent} />
+                  <DotLoader color={p.onAccent} />
                 ) : (
                   <>
                     {mode === 'email' ? (
@@ -378,7 +378,7 @@ export default function LoginScreen() {
                   ]}
                 >
                   {oauthLoading === 'google' ? (
-                    <ActivityIndicator size="small" color={p.accent} />
+                    <DotLoader color={p.accent} />
                   ) : (
                     <GoogleMark color={p.textPrimary} />
                   )}
@@ -400,7 +400,7 @@ export default function LoginScreen() {
                   ]}
                 >
                   {oauthLoading === 'github' ? (
-                    <ActivityIndicator size="small" color={p.accent} />
+                    <DotLoader color={p.accent} />
                   ) : (
                     <GithubMark color={p.textPrimary} />
                   )}
