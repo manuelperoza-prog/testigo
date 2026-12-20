@@ -1,9 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ThemePreference } from '@/src/theme/tokens';
 import type { Tables } from '@/src/types/database';
+
+const isServer = Platform.OS === 'web' && typeof window === 'undefined';
+const safeStorage = isServer
+  ? {
+      getItem: async () => null,
+      setItem: async () => {},
+      removeItem: async () => {},
+    }
+  : AsyncStorage;
 
 type Profile = Tables<'profiles'>;
 
@@ -36,7 +46,7 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'testigo-app-storage',
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => safeStorage),
       partialize: (state) => ({
         themePreference: state.themePreference,
       }),
