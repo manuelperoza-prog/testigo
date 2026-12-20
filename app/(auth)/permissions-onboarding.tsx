@@ -108,8 +108,8 @@ export default function PermissionsOnboardingScreen() {
             <ShieldCheck size={20} color={p.accent} strokeWidth={ICON_STROKE} />
             <Text style={[styles.eyebrow, { color: p.textMuted }]}>
               {isNativeAlarmAvailable
-                ? 'MÓDULO NATIVO ACTIVO'
-                : 'PREVIA WEB / SIN MÓDULO NATIVO'}
+                ? 'ALARMAS NATIVAS ACTIVAS'
+                : 'CONFIGURACIÓN DE DISPOSITIVO'}
             </Text>
           </View>
           <Text style={[styles.title, { color: p.textPrimary }]}>

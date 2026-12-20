@@ -54,15 +54,7 @@ export default function AlarmTakeoverScreen() {
   }
 
   async function handleSnooze() {
-    if (alreadySnoozed) return;
-    if (!logId) {
-      Alert.alert(
-        'Simulación',
-        'En un hábito real esto extiende el límite a T+150 min y envía notificación push FCM al grupo.'
-      );
-      router.back();
-      return;
-    }
+    if (alreadySnoozed || !logId) return;
 
     setBusy(true);
     try {
@@ -77,7 +69,7 @@ export default function AlarmTakeoverScreen() {
         'No se pudo aplazar',
         err instanceof Error
           ? err.message
-          : 'Solo disponible una vez al día en Fase 5 (Edge Function snooze-habit-log).'
+          : 'Solo puedes aplazar una vez al día.'
       );
     } finally {
       setBusy(false);

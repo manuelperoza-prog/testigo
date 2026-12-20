@@ -13,6 +13,7 @@ import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, Lock, User, Users } from 'lucide-react-native';
 import { FailFeedCard } from '@/src/components/FailFeedCard';
+import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { VoteBar } from '@/src/components/VoteBar';
 import {
   castEvidenceVote,
@@ -113,12 +114,7 @@ export default function PhotosScreen() {
           />
         }
       >
-        <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
-          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-            SOLO LECTURA · VOTACIÓN 12H
-          </Text>
-          <Text style={[styles.title, { color: p.textPrimary }]}>Fotos</Text>
-        </View>
+        <ScreenHeader title="Fotos" />
 
         <ScrollView
           horizontal

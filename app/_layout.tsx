@@ -110,10 +110,12 @@ export default function RootLayout() {
     if (!authInitialized || (!fontsLoaded && !fontError)) return;
     const segs = segments as string[];
     const inAuthGroup = segs[0] === '(auth)';
+    const allowedAuthWhileSignedIn =
+      segs[1] === 'permissions-onboarding' || segs[1] === 'reset-password';
 
     if (!session && !inAuthGroup) {
       router.replace('/(auth)/login');
-    } else if (session && inAuthGroup && segs[1] !== 'permissions-onboarding') {
+    } else if (session && inAuthGroup && !allowedAuthWhileSignedIn) {
       router.replace('/(tabs)');
     }
   }, [authInitialized, fontsLoaded, fontError, session, segments, router]);

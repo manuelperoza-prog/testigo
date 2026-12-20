@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { syncTodayAlarmsAndWidget } from '@/src/services/alarmSyncService';
 import {
   fetchMyGroupsAndFriends,
@@ -88,12 +89,7 @@ export default function WidgetScreen() {
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
       <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
-          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-            ANDROID WIDGET · IOS WIDGETKIT
-          </Text>
-          <Text style={[styles.title, { color: p.textPrimary }]}>Widget</Text>
-        </View>
+        <ScreenHeader title="Widget" />
 
         <View
           style={[

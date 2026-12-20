@@ -1,19 +1,21 @@
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { AlertTriangle, LogOut, Plus, Share2, ShieldCheck } from 'lucide-react-native';
+import { LogOut, Plus, Share2, ShieldCheck } from 'lucide-react-native';
+import { ConfirmModal } from '@/src/components/ConfirmModal';
+import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { supabase } from '@/src/lib/supabase';
 import {
   createGroup,
@@ -38,37 +40,53 @@ export default function ProfileScreen() {
   const router = useRouter();
   const session = useAppStore((s) => s.session);
   const profile = useAppStore((s) => s.profile);
+  const setProfile = useAppStore((s) => s.setProfile);
   const themePreference = useAppStore((s) => s.themePreference);
   const setThemePreference = useAppStore((s) => s.setThemePreference);
 
   const [groups, setGroups] = useState<GroupWithMembers[]>([]);
   const [friends, setFriends] = useState<FriendSummary[]>([]);
+  const [privateCount, setPrivateCount] = useState(0);
   const [newGroupName, setNewGroupName] = useState('');
   const [joinCode, setJoinCode] = useState('');
-  const [groupError, setGroupError] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const loadGroups = useCallback(async () => {
+  const [leaveTarget, setLeaveTarget] = useState<GroupWithMembers | null>(null);
+  const [leaving, setLeaving] = useState(false);
+
+  const loadData = useCallback(async () => {
     if (!session?.user) return;
     try {
-      const res = await fetchMyGroupsAndFriends(session.user.id);
-      setGroups(res.groups);
-      setFriends(res.friends);
+      const [grpData, privRes, profRes] = await Promise.all([
+        fetchMyGroupsAndFriends(session.user.id),
+        supabase
+          .from('habits')
+          .select('id', { count: 'exact', head: true })
+          .eq('owner_id', session.user.id)
+          .eq('habit_scope', 'PRIVATE')
+          .eq('active', true),
+        supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
+      ]);
+      setGroups(grpData.groups);
+      setFriends(grpData.friends);
+      setPrivateCount(privRes.count ?? 0);
+      if (profRes.data) setProfile(profRes.data);
     } catch (err) {
-      console.warn('Error fetching groups:', err);
+      console.warn('Error fetching profile data:', err);
     }
-  }, [session?.user]);
+  }, [session?.user, setProfile]);
 
   useFocusEffect(
     useCallback(() => {
-      void loadGroups();
-    }, [loadGroups])
+      void loadData();
+    }, [loadData])
   );
 
   async function onRefresh() {
     setRefreshing(true);
-    await loadGroups();
+    await loadData();
     setRefreshing(false);
   }
 
@@ -82,69 +100,89 @@ export default function ProfileScreen() {
     }
   }
 
+  async function handleToggleEmailFallback(nextVal: boolean) {
+    if (!session?.user || !profile) return;
+    setProfile({ ...profile, email_fallback_enabled: nextVal });
+    const { error } = await supabase
+      .from('profiles')
+      .update({ email_fallback_enabled: nextVal })
+      .eq('id', session.user.id);
+    if (error) {
+      setProfile({ ...profile, email_fallback_enabled: !nextVal });
+      setFeedback({ kind: 'error', text: error.message });
+    }
+  }
+
   async function handleCreateGroup() {
     if (!session?.user) return;
-    setGroupError(null);
+    setFeedback(null);
     if (!newGroupName.trim()) {
-      setGroupError('Escribe el nombre de tu nuevo grupo.');
+      setFeedback({ kind: 'error', text: 'Escribe el nombre de tu nuevo grupo.' });
       return;
     }
     setBusy(true);
     try {
       const g = await createGroup(newGroupName, session.user.id);
       setNewGroupName('');
-      await loadGroups();
-      Alert.alert(
-        'Grupo creado',
-        `Comparte el código ${g.invite_code} (máximo 5 personas).`
-      );
+      await loadData();
+      setFeedback({
+        kind: 'ok',
+        text: `Grupo "${g.name}" creado. Comparte el código ${g.invite_code} (máx. 5 personas).`,
+      });
     } catch (err) {
-      setGroupError(err instanceof Error ? err.message : 'No se pudo crear el grupo.');
+      setFeedback({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo crear el grupo.',
+      });
     } finally {
       setBusy(false);
     }
   }
 
   async function handleJoinGroup() {
-    setGroupError(null);
+    setFeedback(null);
     if (!joinCode.trim()) {
-      setGroupError('Ingresa un código de invitación (ej. TST-8K4P).');
+      setFeedback({ kind: 'error', text: 'Ingresa un código de invitación (ej. TST-6AM1).' });
       return;
     }
     setBusy(true);
     try {
       const g = await joinGroupByCode(joinCode);
       setJoinCode('');
-      await loadGroups();
-      Alert.alert('Unido al grupo', `Ahora eres parte de "${g?.name ?? 'tu grupo'}".`);
+      await loadData();
+      setFeedback({
+        kind: 'ok',
+        text: `Te uniste a "${g?.name ?? 'tu grupo'}".`,
+      });
     } catch (err) {
-      setGroupError(err instanceof Error ? err.message : 'No se pudo unir al grupo.');
+      setFeedback({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo unir al grupo.',
+      });
     } finally {
       setBusy(false);
     }
   }
 
-  function confirmLeaveGroup(g: GroupWithMembers) {
-    if (!session?.user) return;
-    Alert.alert(
-      `Salir de ${g.name}`,
-      'Dejarás de ver los hábitos grupales y el feed compartido.',
-      [
-        { text: 'Cancelar', style: 'cancel' },
-        {
-          text: 'Salir',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await leaveGroup(g.id, session.user.id);
-              await loadGroups();
-            } catch (err) {
-              setGroupError(err instanceof Error ? err.message : 'Error al salir.');
-            }
-          },
-        },
-      ]
-    );
+  async function confirmLeave() {
+    if (!session?.user || !leaveTarget) return;
+    setLeaving(true);
+    setFeedback(null);
+    try {
+      await leaveGroup(leaveTarget.id, session.user.id);
+      const name = leaveTarget.name;
+      setLeaveTarget(null);
+      await loadData();
+      setFeedback({ kind: 'ok', text: `Saliste del grupo "${name}".` });
+    } catch (err) {
+      setFeedback({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo salir del grupo.',
+      });
+      setLeaveTarget(null);
+    } finally {
+      setLeaving(false);
+    }
   }
 
   async function shareCode(group: GroupWithMembers) {
@@ -153,7 +191,10 @@ export default function ProfileScreen() {
         message: `Únete a mi grupo "${group.name}" en Testigo con el código: ${group.invite_code}`,
       });
     } catch {
-      // cancelled
+      setFeedback({
+        kind: 'ok',
+        text: `Código del grupo "${group.name}": ${group.invite_code}`,
+      });
     }
   }
 
@@ -178,13 +219,9 @@ export default function ProfileScreen() {
           />
         }
       >
-        <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
-          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-            REGLAS · GRUPOS · TEMA
-          </Text>
-          <Text style={[styles.title, { color: p.textPrimary }]}>Perfil</Text>
-        </View>
+        <ScreenHeader title="Perfil" />
 
+        {/* Profile identity + streaks */}
         <View style={[styles.profileRow, { borderBottomColor: p.borderHairline }]}>
           <View style={[styles.avatar, { backgroundColor: p.accent }]}>
             <Text style={[styles.avatarText, { color: p.onAccent }]}>
@@ -197,8 +234,29 @@ export default function ProfileScreen() {
             </Text>
             <Text style={[styles.sub, { color: p.textSecondary }]}>{email}</Text>
             <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-              {profile?.timezone ?? 'America/Caracas'} · RACHA{' '}
-              {profile?.current_streak ?? 0}D
+              {profile?.timezone ?? 'America/Caracas'}
+            </Text>
+          </View>
+        </View>
+
+        {/* Compact System Metrics */}
+        <View style={[styles.metricsStrip, { borderBottomColor: p.borderHairline }]}>
+          <View style={[styles.metricCell, { borderRightColor: p.borderHairline }]}>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>MEJOR RACHA</Text>
+            <Text style={[styles.metricVal, { color: p.accent }]}>
+              {profile?.best_streak ?? 0}D
+            </Text>
+          </View>
+          <View style={[styles.metricCell, { borderRightColor: p.borderHairline }]}>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>PRIVADOS</Text>
+            <Text style={[styles.metricVal, { color: p.textPrimary }]}>
+              {privateCount}/3
+            </Text>
+          </View>
+          <View style={styles.metricCell}>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>GRUPOS</Text>
+            <Text style={[styles.metricVal, { color: p.textPrimary }]}>
+              {groups.length}/3
             </Text>
           </View>
         </View>
@@ -206,12 +264,8 @@ export default function ProfileScreen() {
         {/* Theme Switcher */}
         <View style={[styles.section, { borderBottomColor: p.borderHairline }]}>
           <View style={styles.sectionHead}>
-            <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-              APARIENCIA
-            </Text>
-            <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-              PERSISTENTE
-            </Text>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>APARIENCIA</Text>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>PERSISTENTE</Text>
           </View>
 
           <View
@@ -245,65 +299,85 @@ export default function ProfileScreen() {
         {/* Groups (max 3 groups / max 5 members) */}
         <View style={[styles.section, { borderBottomColor: p.borderHairline }]}>
           <View style={styles.sectionHead}>
-            <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-              MIS GRUPOS
-            </Text>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>MIS GRUPOS</Text>
             <Text style={[styles.eyebrow, { color: p.textMuted }]}>
               {groups.length} / 3 · MÁX. 5 PERSONAS
             </Text>
           </View>
 
-          {groupError ? (
+          {feedback ? (
             <View
               style={[
-                styles.errorBar,
-                { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
+                styles.feedbackBar,
+                {
+                  backgroundColor:
+                    feedback.kind === 'error' ? p.contrastSoft : p.accentSoft,
+                  borderLeftColor:
+                    feedback.kind === 'error' ? p.contrastBase : p.accent,
+                },
               ]}
             >
-              <Text style={[styles.errorText, { color: p.contrastBase }]}>
-                {groupError}
+              <Text
+                style={[
+                  styles.feedbackText,
+                  {
+                    color:
+                      feedback.kind === 'error' ? p.contrastBase : p.accent,
+                  },
+                ]}
+              >
+                {feedback.text}
               </Text>
             </View>
           ) : null}
 
-          {groups.map((g) => (
-            <View
-              key={g.id}
-              style={[
-                styles.groupCard,
-                { backgroundColor: p.bgElevated, borderColor: p.borderHairline },
-              ]}
-            >
-              <View style={styles.groupTop}>
-                <Text style={[styles.groupName, { color: p.textPrimary }]}>
-                  {g.name}
+          {groups.length === 0 ? (
+            <Text style={[styles.sub, { color: p.textSecondary }]}>
+              No perteneces a ningún grupo aún. Crea uno o únete con un código.
+            </Text>
+          ) : (
+            groups.map((g) => (
+              <View
+                key={g.id}
+                style={[
+                  styles.groupCard,
+                  { backgroundColor: p.bgElevated, borderColor: p.borderHairline },
+                ]}
+              >
+                <View style={styles.groupTop}>
+                  <Text style={[styles.groupName, { color: p.textPrimary }]}>
+                    {g.name}
+                  </Text>
+                  <Pressable
+                    onPress={() => void shareCode(g)}
+                    style={[
+                      styles.codePill,
+                      { backgroundColor: p.bgCanvas, borderColor: p.borderStrong },
+                    ]}
+                  >
+                    <Text style={[styles.codeText, { color: p.textPrimary }]}>
+                      {g.invite_code}
+                    </Text>
+                    <Share2 size={12} color={p.accent} strokeWidth={ICON_STROKE} />
+                  </Pressable>
+                </View>
+                <Text style={[styles.sub, { color: p.textSecondary }]}>
+                  {g.members.length}/5 miembros:{' '}
+                  {g.members.map((m) => m.display_name).join(', ')}
                 </Text>
-                <Pressable
-                  onPress={() => void shareCode(g)}
-                  style={[
-                    styles.codePill,
-                    { backgroundColor: p.bgCanvas, borderColor: p.borderStrong },
-                  ]}
-                >
-                  <Text style={[styles.codeText, { color: p.textPrimary }]}>
-                    {g.invite_code}
-                  </Text>
-                  <Share2 size={12} color={p.accent} strokeWidth={ICON_STROKE} />
-                </Pressable>
+                <View style={styles.groupFoot}>
+                  <Pressable
+                    onPress={() => setLeaveTarget(g)}
+                    style={[styles.leaveBtn, { borderColor: p.borderHairline }]}
+                  >
+                    <Text style={[styles.leaveText, { color: p.contrastBase }]}>
+                      SALIR DEL GRUPO
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
-              <Text style={[styles.sub, { color: p.textSecondary }]}>
-                {g.members.length}/5 miembros:{' '}
-                {g.members.map((m) => m.display_name).join(', ')}
-              </Text>
-              <View style={styles.groupFoot}>
-                <Pressable onPress={() => confirmLeaveGroup(g)}>
-                  <Text style={[styles.leaveText, { color: p.contrastBase }]}>
-                    Salir del grupo
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          ))}
+            ))
+          )}
 
           {/* Create group */}
           <View style={styles.inlineForm}>
@@ -344,7 +418,7 @@ export default function ProfileScreen() {
             <TextInput
               value={joinCode}
               onChangeText={setJoinCode}
-              placeholder="Código (ej. TST-8K4P)"
+              placeholder="Código (ej. TST-6AM1)"
               placeholderTextColor={p.textMuted}
               autoCapitalize="characters"
               style={[
@@ -400,6 +474,29 @@ export default function ProfileScreen() {
           )}
         </View>
 
+        {/* Alert Settings */}
+        <View style={[styles.section, { borderBottomColor: p.borderHairline }]}>
+          <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+            ALERTAS Y RESPALDO
+          </Text>
+          <View style={styles.settingRow}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.settingTitle, { color: p.textPrimary }]}>
+                Correo de respaldo ante fallos
+              </Text>
+              <Text style={[styles.sub, { color: p.textSecondary }]}>
+                Envía aviso por correo si incumples en T+150 min
+              </Text>
+            </View>
+            <Switch
+              value={profile?.email_fallback_enabled ?? true}
+              onValueChange={(v) => void handleToggleEmailFallback(v)}
+              trackColor={{ false: p.borderStrong, true: p.accent }}
+              thumbColor={p.onAccent}
+            />
+          </View>
+        </View>
+
         {/* Permissions review */}
         <Pressable
           onPress={() => router.push('/(auth)/permissions-onboarding')}
@@ -408,32 +505,10 @@ export default function ProfileScreen() {
           <View style={styles.linkLeft}>
             <ShieldCheck size={18} color={p.accent} strokeWidth={ICON_STROKE} />
             <Text style={[styles.linkText, { color: p.textPrimary }]}>
-              Revisar permisos críticos del SO
+              Permisos críticos del sistema
             </Text>
           </View>
           <Text style={[styles.eyebrow, { color: p.textMuted }]}>VER</Text>
-        </Pressable>
-
-        {/* Test T+120m Alarm Takeover */}
-        <Pressable
-          onPress={() =>
-            router.push({
-              pathname: '/alarm-takeover',
-              params: {
-                title: 'Simulación: Leer 20 páginas',
-                groupName: 'Escuadrón Demo',
-              },
-            })
-          }
-          style={[styles.linkRow, { borderBottomColor: p.borderHairline }]}
-        >
-          <View style={styles.linkLeft}>
-            <AlertTriangle size={18} color={p.contrastBase} strokeWidth={ICON_STROKE} />
-            <Text style={[styles.linkText, { color: p.textPrimary }]}>
-              Probar pantalla de alarma T+120m
-            </Text>
-          </View>
-          <Text style={[styles.eyebrow, { color: p.contrastBase }]}>DEMO</Text>
         </Pressable>
 
         {/* Sign Out */}
@@ -450,6 +525,18 @@ export default function ProfileScreen() {
           </Text>
         </Pressable>
       </ScrollView>
+
+      {/* Cross-platform Leave Group Confirmation Modal */}
+      <ConfirmModal
+        visible={leaveTarget !== null}
+        title={leaveTarget ? `Salir de ${leaveTarget.name}` : 'Salir del grupo'}
+        message="Dejarás de ver los hábitos grupales, las votaciones y el feed compartido de este grupo."
+        confirmLabel="Sí, salir"
+        destructive
+        busy={leaving}
+        onCancel={() => setLeaveTarget(null)}
+        onConfirm={() => void confirmLeave()}
+      />
     </SafeAreaView>
   );
 }
@@ -457,21 +544,10 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   scroll: { paddingHorizontal: 20, paddingBottom: 32 },
-  header: {
-    paddingTop: 12,
-    paddingBottom: 16,
-    borderBottomWidth: 1,
-    gap: 4,
-  },
   eyebrow: {
     fontFamily: TYPO.family.mono,
     fontSize: TYPO.size.monoSm,
     letterSpacing: 0.9,
-  },
-  title: {
-    fontFamily: TYPO.family.sansBold,
-    fontSize: TYPO.size.sansLg,
-    letterSpacing: -0.5,
   },
   profileRow: {
     flexDirection: 'row',
@@ -501,6 +577,22 @@ const styles = StyleSheet.create({
     fontSize: TYPO.size.sansSm,
     lineHeight: 19,
   },
+  metricsStrip: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+  },
+  metricCell: {
+    flex: 1,
+    paddingVertical: 14,
+    alignItems: 'center',
+    borderRightWidth: 1,
+    borderRightColor: 'transparent',
+    gap: 4,
+  },
+  metricVal: {
+    fontFamily: TYPO.family.dot,
+    fontSize: TYPO.size.dotMd,
+  },
   section: {
     paddingVertical: 16,
     borderBottomWidth: 1,
@@ -528,14 +620,15 @@ const styles = StyleSheet.create({
     fontFamily: TYPO.family.mono,
     fontSize: TYPO.size.monoSm,
   },
-  errorBar: {
+  feedbackBar: {
     borderLeftWidth: 3,
-    padding: 9,
+    padding: 10,
     borderRadius: 4,
   },
-  errorText: {
+  feedbackText: {
     fontFamily: TYPO.family.sans,
     fontSize: TYPO.size.sansSm,
+    lineHeight: 18,
   },
   groupCard: {
     borderWidth: 1,
@@ -568,8 +661,14 @@ const styles = StyleSheet.create({
     fontSize: TYPO.size.monoSm,
   },
   groupFoot: {
-    paddingTop: 4,
+    paddingTop: 6,
     alignItems: 'flex-end',
+  },
+  leaveBtn: {
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
   },
   leaveText: {
     fontFamily: TYPO.family.mono,
@@ -621,6 +720,16 @@ const styles = StyleSheet.create({
   friendText: {
     fontFamily: TYPO.family.mono,
     fontSize: TYPO.size.monoSm,
+  },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  settingTitle: {
+    fontFamily: TYPO.family.sansSemi,
+    fontSize: TYPO.size.sansSm,
   },
   linkRow: {
     paddingVertical: 16,

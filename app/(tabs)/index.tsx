@@ -10,12 +10,13 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Flame, Plus } from 'lucide-react-native';
+import { Bell, Plus } from 'lucide-react-native';
 import { DotMatrixHeatmap } from '@/src/components/DotMatrixHeatmap';
 import { HabitRoutineCard } from '@/src/components/HabitRoutineCard';
 import { NotificationBellModal } from '@/src/components/NotificationBellModal';
 import { ProofCameraModal } from '@/src/components/ProofCameraModal';
 import { ProposalBanner } from '@/src/components/ProposalBanner';
+import { ScreenHeader } from '@/src/components/ScreenHeader';
 import {
   cancelAlarmForLog,
   syncTodayAlarmsAndWidget,
@@ -36,7 +37,6 @@ import {
 import { useAppStore } from '@/src/store/useAppStore';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
-import { formatTodayHeader } from '@/src/utils/dates';
 
 const EMPTY_HEATMAP = Array.from({ length: 56 }, () => 0);
 
@@ -44,7 +44,6 @@ export default function TodayScreen() {
   const p = usePalette();
   const router = useRouter();
   const session = useAppStore((s) => s.session);
-  const profile = useAppStore((s) => s.profile);
   const notifOpen = useAppStore((s) => s.notificationModalOpen);
   const setNotifOpen = useAppStore((s) => s.setNotificationModalOpen);
 
@@ -191,52 +190,40 @@ export default function TodayScreen() {
           />
         }
       >
-        {/* Header */}
-        <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
-          <View style={styles.headerLeft}>
-            <View style={styles.dateRow}>
-              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-                {formatTodayHeader()}
-              </Text>
-              <View style={[styles.streakPill, { backgroundColor: p.accentSoft }]}>
-                <Flame size={12} color={p.accent} strokeWidth={ICON_STROKE} />
-                <Text style={[styles.streakText, { color: p.accent }]}>
-                  {profile?.current_streak ?? 0}D RACHA
-                </Text>
-              </View>
-            </View>
-            <Text style={[styles.title, { color: p.textPrimary }]}>Hoy</Text>
-          </View>
+        {/* Shared Header across all tabs */}
+        <ScreenHeader
+          title="Hoy"
+          rightSlot={
+            <>
+              <Pressable
+                onPress={() => router.push('/create-habit')}
+                style={[styles.newBtn, { backgroundColor: p.accent }]}
+                accessibilityLabel="Crear nuevo hábito"
+              >
+                <Plus size={15} color={p.onAccent} strokeWidth={ICON_STROKE} />
+                <Text style={[styles.newBtnText, { color: p.onAccent }]}>Nuevo</Text>
+              </Pressable>
 
-          <View style={styles.headActions}>
-            <Pressable
-              onPress={() => router.push('/create-habit')}
-              style={[styles.newBtn, { backgroundColor: p.accent }]}
-              accessibilityLabel="Crear nuevo hábito"
-            >
-              <Plus size={15} color={p.onAccent} strokeWidth={ICON_STROKE} />
-              <Text style={[styles.newBtnText, { color: p.onAccent }]}>Nuevo</Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => void handleOpenBell()}
-              style={[
-                styles.bellBtn,
-                { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
-              ]}
-              accessibilityLabel="Abrir notificaciones"
-            >
-              <Bell size={18} color={p.textPrimary} strokeWidth={ICON_STROKE} />
-              {unreadCount > 0 ? (
-                <View style={[styles.bellBadge, { backgroundColor: p.contrastBase }]}>
-                  <Text style={[styles.bellBadgeText, { color: p.onContrast }]}>
-                    {unreadCount}
-                  </Text>
-                </View>
-              ) : null}
-            </Pressable>
-          </View>
-        </View>
+              <Pressable
+                onPress={() => void handleOpenBell()}
+                style={[
+                  styles.bellBtn,
+                  { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
+                ]}
+                accessibilityLabel="Abrir notificaciones"
+              >
+                <Bell size={18} color={p.textPrimary} strokeWidth={ICON_STROKE} />
+                {unreadCount > 0 ? (
+                  <View style={[styles.bellBadge, { backgroundColor: p.contrastBase }]}>
+                    <Text style={[styles.bellBadgeText, { color: p.onContrast }]}>
+                      {unreadCount}
+                    </Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            </>
+          }
+        />
 
         {/* Hero: Large % + 8-week GitHub-style matrix */}
         <View style={[styles.hero, { borderBottomColor: p.borderHairline }]}>

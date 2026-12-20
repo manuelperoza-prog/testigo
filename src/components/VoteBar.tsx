@@ -1,6 +1,7 @@
-import React from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Check, X } from 'lucide-react-native';
+import { ConfirmModal } from '@/src/components/ConfirmModal';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
 import type { FeedItem } from '@/src/services/evidenceService';
@@ -23,6 +24,8 @@ function getVotingTimeLeft(expiresIso: string | null): { closed: boolean; label:
 
 export function VoteBar({ item, busy = false, onVote }: VoteBarProps) {
   const p = usePalette();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
   const { closed, label } = getVotingTimeLeft(item.log.voting_expires_at);
   const threshold = Math.floor(item.otherMembersCount / 2) + 1;
 
@@ -32,18 +35,7 @@ export function VoteBar({ item, busy = false, onVote }: VoteBarProps) {
     const isDecisive = item.otherMembersCount === 1 || projectedRejects >= threshold;
 
     if (isDecisive) {
-      Alert.alert(
-        'Confirmar voto de trampa',
-        `¿Estás seguro de marcar "${item.habitTitle}" de ${item.authorName} como trampa? Este voto revertirá el hábito a FALLADO y reiniciará su racha global a 0.`,
-        [
-          { text: 'Cancelar', style: 'cancel' },
-          {
-            text: 'Sí, es trampa',
-            style: 'destructive',
-            onPress: () => onVote(item.log.id, 'REJECT'),
-          },
-        ]
-      );
+      setConfirmOpen(true);
       return;
     }
 
@@ -129,6 +121,20 @@ export function VoteBar({ item, busy = false, onVote }: VoteBarProps) {
           {label}
         </Text>
       </View>
+
+      <ConfirmModal
+        visible={confirmOpen}
+        title="Confirmar voto de trampa"
+        message={`¿Estás seguro de marcar "${item.habitTitle}" de ${item.authorName} como trampa? Este voto revertirá el hábito a FALLADO y reiniciará su racha global a 0.`}
+        confirmLabel="Sí, es trampa"
+        destructive
+        busy={busy}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          setConfirmOpen(false);
+          onVote(item.log.id, 'REJECT');
+        }}
+      />
     </View>
   );
 }

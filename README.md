@@ -51,7 +51,7 @@ AppTestigo/
 │   ├── _layout.tsx             # Fuentes, sesión Supabase, tema, guardia Auth, create-habit y alarm-takeover
 │   ├── alarm-takeover.tsx      # Pantalla full-screen T+120m (Subir evidencia / Aplazar +30m)
 │   ├── create-habit.tsx        # Modal creación de hábito (PERSONAL / PRIVATE / GROUP)
-│   ├── (auth)/                 # login.tsx, register.tsx, permissions-onboarding.tsx
+│   ├── (auth)/                 # login.tsx (correo, Magic Link, Google/Apple/GitHub), register.tsx, forgot-password.tsx, reset-password.tsx, permissions-onboarding.tsx
 │   └── (tabs)/                 # Hoy, Fotos, Widget, Perfil
 ├── modules/
 │   └── invasive-alarm/         # Expo Native Module (Kotlin Android + Swift iOS)
