@@ -167,6 +167,7 @@ export type Database = {
           failure_reason: string | null
           group_id: string | null
           habit_id: string
+          habit_scope: string
           id: string
           is_private: boolean
           log_date: string
@@ -188,6 +189,7 @@ export type Database = {
           failure_reason?: string | null
           group_id?: string | null
           habit_id: string
+          habit_scope?: string
           id?: string
           is_private?: boolean
           log_date: string
@@ -208,6 +210,7 @@ export type Database = {
           failure_reason?: string | null
           group_id?: string | null
           habit_id?: string
+          habit_scope?: string
           id?: string
           is_private?: boolean
           log_date?: string
@@ -252,6 +255,7 @@ export type Database = {
           days_of_week: number[]
           description: string | null
           group_id: string | null
+          habit_scope: string
           id: string
           is_private: boolean
           owner_id: string
@@ -266,6 +270,7 @@ export type Database = {
           days_of_week?: number[]
           description?: string | null
           group_id?: string | null
+          habit_scope?: string
           id?: string
           is_private?: boolean
           owner_id: string
@@ -279,6 +284,7 @@ export type Database = {
           days_of_week?: number[]
           description?: string | null
           group_id?: string | null
+          habit_scope?: string
           id?: string
           is_private?: boolean
           owner_id?: string

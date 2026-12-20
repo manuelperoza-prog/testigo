@@ -184,11 +184,14 @@ export default function TodayScreen() {
                 <View style={styles.routineMeta}>
                   <Lock size={12} color={p.textSecondary} strokeWidth={ICON_STROKE} />
                   <Text style={[styles.metaText, { color: p.textSecondary }]}>
-                    MÁX. 3 PRIVADOS
+                    PRIVADO (3)
+                  </Text>
+                  <Text style={[styles.metaText, { color: p.textSecondary }]}>
+                    · PERSONAL
                   </Text>
                   <Users size={12} color={p.textSecondary} strokeWidth={ICON_STROKE} />
                   <Text style={[styles.metaText, { color: p.textSecondary }]}>
-                    CONSENSO GRUPAL
+                    GRUPAL
                   </Text>
                 </View>
               </View>

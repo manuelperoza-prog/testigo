@@ -6,8 +6,10 @@ Aplicación móvil multiplataforma (**React Native + Expo Prebuild / CNG** + mó
 
 ## Pilares y reglas del producto
 
-- **Grupos pequeños y privacidad estricta:** máximo **3 grupos** por usuario y **5 miembros** por grupo (invitación por código único `TST-XXXX`). Hasta **3 hábitos privados** activos por usuario (100% invisibles para otros).
-- **Hábitos grupales por consenso total:** se proponen y requieren aprobación unánime en `habit_approvals` antes de activarse; una vez activos, todos los miembros deben cumplirlos. Las propuestas aparecen al abrir `Hoy` y pueden posponerse temporalmente (`Luego`) quedando disponibles en el **modal de la campanita**.
+- **Grupos pequeños y 3 tipos de hábito (`habit_scope`):** máximo **3 grupos** por usuario y **5 miembros** por grupo (invitación por código único `TST-XXXX`).
+  - **`PRIVATE` (máx. 3 activos):** 100% invisibles para todos los demás.
+  - **`PERSONAL` (sin tope):** solo los cumples tú y no requieren consenso (ej. ir al gimnasio o programar), pero tus amigos (o el grupo asignado) sí ven tu progreso, fotos y fallos.
+  - **`GROUP` (consenso total):** se proponen y requieren aprobación unánime en `habit_approvals` antes de activarse; una vez activos, todos los miembros deben cumplirlos. Las propuestas aparecen al abrir `Hoy` y pueden posponerse temporalmente (`Luego`) quedando disponibles en el **modal de la campanita**.
 - **Racha global:** cualquier fallo (timeout o rechazo grupal) la reinicia a `0`; los días sin hábitos programados la mantienen intacta.
 - **Escalado local invasivo:** recordatorios desde `T-15` hasta `T+90`, apertura a pantalla completa en `T+120` con una única opción de aplazar (`+30 min`) que notifica al grupo, y fallo definitivo en `T+150` (o `T+120` sin aplazar).
 - **Evidencia obligatoria y votación 12h:** captura en vivo o reciente (`<= 10 min`) comprimida a WebP (máx. 1080px). Subida únicamente desde **Hoy**; la pestaña **Fotos** es lectura + votación (`Cumplió` / `Trampa`) durante **12 horas**, con confirmación explícita en votos decisivos o grupos de 2 personas.
@@ -56,7 +58,7 @@ AppTestigo/
 │   ├── theme/                  # tokens.ts y usePalette.ts
 │   └── types/database.ts       # Tipos generados desde Supabase
 └── supabase/
-    └── migrations/             # 0001_init.sql, 0002_harden_group_creator_trigger.sql
+    └── migrations/             # 0001_init.sql, 0002_harden_group_creator_trigger.sql, 0003_add_personal_habit_scope.sql
 ```
 
 ---
@@ -110,8 +112,8 @@ Configúralos en **Settings → Secrets and variables → Actions** del reposito
 
 ## Estado por fases
 
-- [x] **Fase 1 — Base, Auth, Tema y Supabase:** Expo Prebuild SDK 58, 4 pestañas, tema Obsidian/Alabaster (Violet) persistente, Auth (login/registro), migraciones SQL con RLS sin advertencias de seguridad (`get_advisors`), tipos TypeScript generados, `tsc --noEmit` y `expo prebuild` (Android) verificados.
-- [ ] **Fase 2 — Grupos, Hábitos y Dashboard (`Hoy`):** grupos por código único (`TST-XXXX`), hábitos privados (máx. 3), propuestas grupales con aprobación unánime + botón `Luego` en campanita, y `Hoy` en vivo con Supabase.
+- [x] **Fase 1 — Base, Auth, Tema y Supabase:** Expo Prebuild SDK 58, 4 pestañas, tema Obsidian/Alabaster (Violet) persistente, Auth (login/registro), migraciones SQL con los 3 tipos de hábito (`PRIVATE` / `PERSONAL` / `GROUP`) y RLS sin advertencias de seguridad (`get_advisors`), tipos TypeScript generados, `tsc --noEmit` y `expo prebuild` (Android) verificados.
+- [ ] **Fase 2 — Grupos, Hábitos y Dashboard (`Hoy`):** grupos por código único (`TST-XXXX`), hábitos privados (máx. 3), personales (supervisados por amigos/grupo), propuestas grupales con aprobación unánime + botón `Luego` en campanita, y `Hoy` en vivo con Supabase.
 - [ ] **Fase 3 — Evidencia fotográfica, Feed (`Fotos`) y Votación 12h:** cámara en vivo, validación EXIF `<= 10 min`, compresión WebP, Storage privado, votación con confirmación y tarjetas grandes de `FALLO`.
 - [ ] **Fase 4 — Motor invasivo nativo y Widget (en paralelo):** módulo nativo Kotlin (Android) y Swift (iOS: `AlarmKit` + `WidgetKit`).
 - [ ] **Fase 5 — Edge Functions, FCM, `pg_cron` y Resend:** 5 funciones Deno, generación diaria server-side, push en tiempo real, correo de respaldo y prueba E2E.

@@ -71,7 +71,7 @@ export default function RegisterScreen() {
             Crear cuenta
           </Text>
           <Text style={[styles.subtitle, { color: p.textSecondary }]}>
-            Empieza solo con hasta 3 hábitos privados y luego únete a grupos de hasta 5 personas.
+            Empieza con tus hábitos privados (máx. 3) o personales, y únete a grupos de hasta 5 personas.
           </Text>
         </View>
 
