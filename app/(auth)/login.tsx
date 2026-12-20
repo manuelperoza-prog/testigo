@@ -15,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Linking from 'expo-linking';
 import { LogIn, Mail } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
+import { AuthBackgroundDecor } from '@/src/components/AuthBackgroundDecor';
+import { TestigoLogo } from '@/src/components/TestigoLogo';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
@@ -45,14 +47,6 @@ function GoogleMark({ color }: { color: string }) {
   );
 }
 
-function AppleMark({ color }: { color: string }) {
-  return (
-    <Svg width={16} height={16} viewBox="0 0 24 24" fill={color}>
-      <Path d="M16.36 12.76c0-2.16 1.77-3.2 1.85-3.25-1.01-1.48-2.58-1.68-3.14-1.7-1.33-.14-2.61.79-3.29.79-.68 0-1.73-.77-2.85-.75-1.46.02-2.82.86-3.57 2.18-1.53 2.65-.39 6.56 1.09 8.71.73 1.05 1.59 2.23 2.72 2.19 1.09-.04 1.5-.7 2.82-.7 1.32 0 1.69.7 2.84.68 1.18-.02 1.92-1.06 2.64-2.12.83-1.22 1.18-2.4 1.19-2.46-.03-.01-2.3-.88-2.3-3.57zM14.2 6.46c.6-.73 1.01-1.74.9-2.76-.87.04-1.93.58-2.55 1.31-.55.64-1.04 1.68-.91 2.67.97.07 1.96-.49 2.56-1.22z" />
-    </Svg>
-  );
-}
-
 function GithubMark({ color }: { color: string }) {
   return (
     <Svg width={16} height={16} viewBox="0 0 24 24" fill={color}>
@@ -65,7 +59,7 @@ export default function LoginScreen() {
   const p = usePalette();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'password' | 'magic'>('password');
+  const [mode, setMode] = useState<'password' | 'email'>('password');
   const [loading, setLoading] = useState(false);
   const [oauthLoading, setOauthLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,7 +81,7 @@ export default function LoginScreen() {
     setError(null);
     setInfo(null);
 
-    if (mode === 'magic') {
+    if (mode === 'email') {
       const { error: otpErr } = await supabase.auth.signInWithOtp({
         email: email.trim().toLowerCase(),
         options: { emailRedirectTo: redirectTo },
@@ -96,7 +90,7 @@ export default function LoginScreen() {
       if (otpErr) {
         setError(otpErr.message);
       } else {
-        setInfo('Te enviamos un enlace mágico a tu correo para iniciar sesión.');
+        setInfo('Te enviamos un correo electrónico con tu acceso seguro.');
       }
       return;
     }
@@ -117,7 +111,7 @@ export default function LoginScreen() {
     }
   }
 
-  async function handleOAuth(provider: 'google' | 'apple' | 'github') {
+  async function handleOAuth(provider: 'google' | 'github') {
     setError(null);
     setInfo(null);
     setOauthLoading(provider);
@@ -128,13 +122,14 @@ export default function LoginScreen() {
     setOauthLoading(null);
     if (oauthErr) {
       setError(
-        `No se pudo iniciar con ${provider.toUpperCase()}. Verifica que el proveedor esté activado en Supabase Auth (${oauthErr.message}).`
+        `No se pudo iniciar con ${provider.toUpperCase()}. Activa el proveedor en Supabase Auth (${oauthErr.message}).`
       );
     }
   }
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
+      <AuthBackgroundDecor />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1 }}
@@ -144,135 +139,103 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={[styles.brandSection, { borderBottomColor: p.borderHairline }]}>
-            <View style={[styles.logoMark, { backgroundColor: p.accent }]}>
-              <Text style={[styles.logoText, { color: p.onAccent }]}>T</Text>
-            </View>
-            <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-              HÁBITOS · PRESIÓN SOCIAL · EVIDENCIA
-            </Text>
-            <Text style={[styles.title, { color: p.textPrimary }]}>
-              Iniciar sesión
-            </Text>
-            <Text style={[styles.subtitle, { color: p.textSecondary }]}>
-              Cumple tus hábitos diarios con alarmas reales y verificación grupal.
-            </Text>
-          </View>
-
-          <View style={styles.form}>
-            {/* Mode switch: Password vs Magic Link */}
-            <View
-              style={[
-                styles.modeSeg,
-                { backgroundColor: p.bgElevated, borderColor: p.borderHairline },
-              ]}
-            >
-              <Pressable
-                onPress={() => {
-                  setMode('password');
-                  setError(null);
-                  setInfo(null);
-                }}
-                style={[
-                  styles.modeBtn,
-                  mode === 'password' && { backgroundColor: p.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.modeText,
-                    { color: mode === 'password' ? p.onAccent : p.textSecondary },
-                  ]}
-                >
-                  CONTRASEÑA
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => {
-                  setMode('magic');
-                  setError(null);
-                  setInfo(null);
-                }}
-                style={[
-                  styles.modeBtn,
-                  mode === 'magic' && { backgroundColor: p.accent },
-                ]}
-              >
-                <Text
-                  style={[
-                    styles.modeText,
-                    { color: mode === 'magic' ? p.onAccent : p.textSecondary },
-                  ]}
-                >
-                  ENLACE MÁGICO
-                </Text>
-              </Pressable>
+          <View style={styles.inner}>
+            <View style={[styles.brandSection, { borderBottomColor: p.borderHairline }]}>
+              <TestigoLogo size={54} bgColor={p.accent} />
+              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                TESTIGO · HÁBITOS Y EVIDENCIA
+              </Text>
+              <Text style={[styles.title, { color: p.textPrimary }]}>
+                Iniciar sesión
+              </Text>
+              <Text style={[styles.subtitle, { color: p.textSecondary }]}>
+                Cumple tus hábitos diarios con alarmas reales y verificación grupal.
+              </Text>
             </View>
 
-            {error ? (
+            <View style={styles.form}>
+              {/* Mode switch: Password vs Email OTP */}
               <View
                 style={[
-                  styles.banner,
-                  { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
+                  styles.modeSeg,
+                  { backgroundColor: p.bgElevated, borderColor: p.borderHairline },
                 ]}
               >
-                <Text style={[styles.bannerText, { color: p.contrastBase }]}>
-                  {error}
-                </Text>
-              </View>
-            ) : null}
-
-            {info ? (
-              <View
-                style={[
-                  styles.banner,
-                  { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
-                ]}
-              >
-                <Text style={[styles.bannerText, { color: p.accent }]}>{info}</Text>
-              </View>
-            ) : null}
-
-            <View style={styles.field}>
-              <Text style={[styles.label, { color: p.textMuted }]}>CORREO</Text>
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="tu@correo.com"
-                placeholderTextColor={p.textMuted}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: p.bgElevated,
-                    borderColor: p.borderStrong,
-                    color: p.textPrimary,
-                  },
-                ]}
-              />
-            </View>
-
-            {mode === 'password' ? (
-              <View style={styles.field}>
-                <View style={styles.labelRow}>
-                  <Text style={[styles.label, { color: p.textMuted }]}>
+                <Pressable
+                  onPress={() => {
+                    setMode('password');
+                    setError(null);
+                    setInfo(null);
+                  }}
+                  style={[
+                    styles.modeBtn,
+                    mode === 'password' && { backgroundColor: p.accent },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.modeText,
+                      { color: mode === 'password' ? p.onAccent : p.textSecondary },
+                    ]}
+                  >
                     CONTRASEÑA
                   </Text>
-                  <Link href="/(auth)/forgot-password" asChild>
-                    <Pressable>
-                      <Text style={[styles.forgotLink, { color: p.accent }]}>
-                        ¿Olvidaste tu contraseña?
-                      </Text>
-                    </Pressable>
-                  </Link>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setMode('email');
+                    setError(null);
+                    setInfo(null);
+                  }}
+                  style={[
+                    styles.modeBtn,
+                    mode === 'email' && { backgroundColor: p.accent },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.modeText,
+                      { color: mode === 'email' ? p.onAccent : p.textSecondary },
+                    ]}
+                  >
+                    CORREO ELECTRÓNICO
+                  </Text>
+                </Pressable>
+              </View>
+
+              {error ? (
+                <View
+                  style={[
+                    styles.banner,
+                    { backgroundColor: p.contrastSoft, borderLeftColor: p.contrastBase },
+                  ]}
+                >
+                  <Text style={[styles.bannerText, { color: p.contrastBase }]}>
+                    {error}
+                  </Text>
                 </View>
+              ) : null}
+
+              {info ? (
+                <View
+                  style={[
+                    styles.banner,
+                    { backgroundColor: p.accentSoft, borderLeftColor: p.accent },
+                  ]}
+                >
+                  <Text style={[styles.bannerText, { color: p.accent }]}>{info}</Text>
+                </View>
+              ) : null}
+
+              <View style={styles.field}>
+                <Text style={[styles.label, { color: p.textMuted }]}>CORREO</Text>
                 <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="••••••••"
+                  value={email}
+                  onChangeText={setEmail}
+                  placeholder="tu@correo.com"
                   placeholderTextColor={p.textMuted}
-                  secureTextEntry
+                  autoCapitalize="none"
+                  keyboardType="email-address"
                   style={[
                     styles.input,
                     {
@@ -283,97 +246,115 @@ export default function LoginScreen() {
                   ]}
                 />
               </View>
-            ) : null}
 
-            <Pressable
-              onPress={() => void handleLogin()}
-              disabled={loading}
-              style={[
-                styles.submitBtn,
-                { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
-              ]}
-            >
-              {loading ? (
-                <ActivityIndicator color={p.onAccent} />
-              ) : (
-                <>
-                  {mode === 'magic' ? (
-                    <Mail size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
-                  ) : (
-                    <LogIn size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
-                  )}
-                  <Text style={[styles.submitText, { color: p.onAccent }]}>
-                    {mode === 'magic' ? 'Enviar enlace de acceso' : 'Entrar a Testigo'}
-                  </Text>
-                </>
-              )}
-            </Pressable>
-
-            {/* Divider */}
-            <View style={styles.dividerRow}>
-              <View style={[styles.dividerLine, { backgroundColor: p.borderHairline }]} />
-              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-                O CONTINÚA CON
-              </Text>
-              <View style={[styles.dividerLine, { backgroundColor: p.borderHairline }]} />
-            </View>
-
-            {/* OAuth Providers */}
-            <View style={styles.oauthGrid}>
-              <Pressable
-                disabled={oauthLoading !== null}
-                onPress={() => void handleOAuth('google')}
-                style={[
-                  styles.oauthBtn,
-                  { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
-                ]}
-              >
-                <GoogleMark color={p.textPrimary} />
-                <Text style={[styles.oauthText, { color: p.textPrimary }]}>
-                  Google
-                </Text>
-              </Pressable>
+              {mode === 'password' ? (
+                <View style={styles.field}>
+                  <View style={styles.labelRow}>
+                    <Text style={[styles.label, { color: p.textMuted }]}>
+                      CONTRASEÑA
+                    </Text>
+                    <Link href="/(auth)/forgot-password" asChild>
+                      <Pressable>
+                        <Text style={[styles.forgotLink, { color: p.accent }]}>
+                          ¿Olvidaste tu contraseña?
+                        </Text>
+                      </Pressable>
+                    </Link>
+                  </View>
+                  <TextInput
+                    value={password}
+                    onChangeText={setPassword}
+                    placeholder="••••••••"
+                    placeholderTextColor={p.textMuted}
+                    secureTextEntry
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: p.bgElevated,
+                        borderColor: p.borderStrong,
+                        color: p.textPrimary,
+                      },
+                    ]}
+                  />
+                </View>
+              ) : null}
 
               <Pressable
-                disabled={oauthLoading !== null}
-                onPress={() => void handleOAuth('apple')}
+                onPress={() => void handleLogin()}
+                disabled={loading}
                 style={[
-                  styles.oauthBtn,
-                  { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
+                  styles.submitBtn,
+                  { backgroundColor: p.accent, opacity: loading ? 0.65 : 1 },
                 ]}
               >
-                <AppleMark color={p.textPrimary} />
-                <Text style={[styles.oauthText, { color: p.textPrimary }]}>
-                  Apple
-                </Text>
+                {loading ? (
+                  <ActivityIndicator color={p.onAccent} />
+                ) : (
+                  <>
+                    {mode === 'email' ? (
+                      <Mail size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
+                    ) : (
+                      <LogIn size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
+                    )}
+                    <Text style={[styles.submitText, { color: p.onAccent }]}>
+                      {mode === 'email' ? 'Enviar acceso por correo' : 'Entrar a Testigo'}
+                    </Text>
+                  </>
+                )}
               </Pressable>
 
-              <Pressable
-                disabled={oauthLoading !== null}
-                onPress={() => void handleOAuth('github')}
-                style={[
-                  styles.oauthBtn,
-                  { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
-                ]}
-              >
-                <GithubMark color={p.textPrimary} />
-                <Text style={[styles.oauthText, { color: p.textPrimary }]}>
-                  GitHub
+              {/* Divider */}
+              <View style={styles.dividerRow}>
+                <View style={[styles.dividerLine, { backgroundColor: p.borderHairline }]} />
+                <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                  O CONTINÚA CON
                 </Text>
-              </Pressable>
-            </View>
+                <View style={[styles.dividerLine, { backgroundColor: p.borderHairline }]} />
+              </View>
 
-            <View style={styles.footerRow}>
-              <Text style={[styles.footerText, { color: p.textSecondary }]}>
-                ¿No tienes cuenta?
-              </Text>
-              <Link href="/(auth)/register" asChild>
-                <Pressable>
-                  <Text style={[styles.footerLink, { color: p.accent }]}>
-                    Crear cuenta
+              {/* Free OAuth Providers (Google + GitHub — Apple omitted due to paid Developer fee) */}
+              <View style={styles.oauthGrid}>
+                <Pressable
+                  disabled={oauthLoading !== null}
+                  onPress={() => void handleOAuth('google')}
+                  style={[
+                    styles.oauthBtn,
+                    { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
+                  ]}
+                >
+                  <GoogleMark color={p.textPrimary} />
+                  <Text style={[styles.oauthText, { color: p.textPrimary }]}>
+                    Google
                   </Text>
                 </Pressable>
-              </Link>
+
+                <Pressable
+                  disabled={oauthLoading !== null}
+                  onPress={() => void handleOAuth('github')}
+                  style={[
+                    styles.oauthBtn,
+                    { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
+                  ]}
+                >
+                  <GithubMark color={p.textPrimary} />
+                  <Text style={[styles.oauthText, { color: p.textPrimary }]}>
+                    GitHub
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.footerRow}>
+                <Text style={[styles.footerText, { color: p.textSecondary }]}>
+                  ¿No tienes cuenta?
+                </Text>
+                <Link href="/(auth)/register" asChild>
+                  <Pressable>
+                    <Text style={[styles.footerLink, { color: p.accent }]}>
+                      Crear cuenta
+                    </Text>
+                  </Pressable>
+                </Link>
+              </View>
             </View>
           </View>
         </ScrollView>
@@ -389,23 +370,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
     paddingVertical: 28,
     justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inner: {
+    width: '100%',
+    maxWidth: 440,
   },
   brandSection: {
     paddingBottom: 20,
     borderBottomWidth: 1,
     gap: 8,
-  },
-  logoMark: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  logoText: {
-    fontFamily: TYPO.family.dot,
-    fontSize: TYPO.size.dotMd,
   },
   eyebrow: {
     fontFamily: TYPO.family.mono,
@@ -502,17 +476,17 @@ const styles = StyleSheet.create({
   },
   oauthGrid: {
     flexDirection: 'row',
-    gap: 8,
+    gap: 10,
   },
   oauthBtn: {
     flex: 1,
     borderWidth: 1,
     borderRadius: 8,
-    paddingVertical: 10,
+    paddingVertical: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 8,
   },
   oauthText: {
     fontFamily: TYPO.family.sansSemi,

@@ -12,6 +12,8 @@ import {
 import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UserPlus } from 'lucide-react-native';
+import { AuthBackgroundDecor } from '@/src/components/AuthBackgroundDecor';
+import { TestigoLogo } from '@/src/components/TestigoLogo';
 import { supabase } from '@/src/lib/supabase';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
@@ -59,11 +61,13 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
+      <AuthBackgroundDecor />
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.container}
       >
         <View style={[styles.header, { borderBottomColor: p.borderHairline }]}>
+          <TestigoLogo size={46} bgColor={p.accent} />
           <Text style={[styles.eyebrow, { color: p.textMuted }]}>
             NUEVO PERFIL · TESTIGO
           </Text>
