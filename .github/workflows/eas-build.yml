@@ -6,11 +6,11 @@ on:
       platform:
         description: Plataforma a compilar con EAS Build
         type: choice
-        default: all
+        default: android
         options:
-          - all
           - android
           - ios
+          - all
       profile:
         description: Perfil de compilación EAS
         type: choice
@@ -86,10 +86,10 @@ jobs:
           echo "is_tag=$IS_TAG" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
 
-      - name: Trigger EAS Build (Android & iOS)
+      - name: Trigger EAS Build
         if: steps.check.outputs.configured == 'true'
         run: |
-          PLATFORM="${{ github.event.inputs.platform || 'all' }}"
+          PLATFORM="${{ github.event.inputs.platform || 'android' }}"
           if [ "${{ steps.meta.outputs.is_tag }}" == "true" ]; then
             PROFILE="production"
           else

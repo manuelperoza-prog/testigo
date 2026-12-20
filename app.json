@@ -10,15 +10,14 @@
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.testigo.app",
-      "buildNumber": "1",
       "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Testigo requiere acceso a la cámara para capturar la evidencia fotográfica obligatoria de tus hábitos.",
         "NSPhotoLibraryUsageDescription": "Testigo valida la fecha de creación de capturas recientes (máx. 10 min) como evidencia de hábitos."
       }
     },
     "android": {
       "package": "com.testigo.app",
-      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#09090D",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
