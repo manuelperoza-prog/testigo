@@ -10,7 +10,7 @@ interface TestigoLogoProps {
 
 /**
  * Brand logo for Testigo:
- * Outer camera viewfinder frame with a climber/runner reaching a mountain peak + flag inside.
+ * Outer camera viewfinder frame with a climber cleanly ascending a mountain peak + summit flag.
  */
 export function TestigoLogo({
   size = 52,
@@ -53,9 +53,9 @@ export function TestigoLogo({
         strokeLinejoin="round"
       />
 
-      {/* Mountain peak */}
+      {/* Mountain range */}
       <Path
-        d="M18 45L31 28L39 38L43 33L47 45"
+        d="M18 46L32 29L39.5 39L43.5 34L48 46"
         stroke={innerColor}
         strokeWidth={2.4}
         strokeLinecap="round"
@@ -64,23 +64,20 @@ export function TestigoLogo({
 
       {/* Summit flag */}
       <Line
-        x1={31}
-        y1={28}
-        x2={31}
+        x1={32}
+        y1={29}
+        x2={32}
         y2={18.5}
         stroke={innerColor}
         strokeWidth={2.2}
         strokeLinecap="round"
       />
-      <Path
-        d="M31 19L38.5 21.5L31 24"
-        fill={innerColor}
-      />
+      <Path d="M32 19L40 21.8L32 24.6" fill={innerColor} />
 
-      {/* Climber / runner silhouette moving up the ridge */}
-      <Circle cx={22.5} cy={31.5} r={2.2} fill={innerColor} />
+      {/* Climber cleanly ascending above the left slope (zero line crossing) */}
+      <Circle cx={20.2} cy={27.2} r={2.3} fill={innerColor} />
       <Path
-        d="M22.5 34.2L20.5 38.5L17.5 41.5M20.5 38.5L24.2 40.5M22 35.5L26.2 34"
+        d="M21 30L21.8 34.4M21.8 34.4L24.2 35.8M21.8 34.4L18.6 39.2M21.3 31.6L25 30.8M21.3 31.6L18 33.2"
         stroke={innerColor}
         strokeWidth={2}
         strokeLinecap="round"
