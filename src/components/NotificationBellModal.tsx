@@ -10,20 +10,25 @@ import {
 import { Bell, X } from 'lucide-react-native';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
-import type { Tables } from '@/src/types/database';
-
-type NotificationRow = Tables<'notifications'>;
+import { formatRelativeTime } from '@/src/utils/dates';
+import type { NotificationRow, PendingProposal } from '@/src/services/habitService';
 
 interface NotificationBellModalProps {
   visible: boolean;
   onClose: () => void;
   items: NotificationRow[];
+  proposals: PendingProposal[];
+  onApproveProposal?: (habitId: string) => void;
+  onRejectProposal?: (habitId: string) => void;
 }
 
 export function NotificationBellModal({
   visible,
   onClose,
   items,
+  proposals,
+  onApproveProposal,
+  onRejectProposal,
 }: NotificationBellModalProps) {
   const p = usePalette();
 
@@ -34,10 +39,7 @@ export function NotificationBellModal({
       animationType="fade"
       onRequestClose={onClose}
     >
-      <Pressable
-        style={styles.backdrop}
-        onPress={onClose}
-      >
+      <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable
           style={[
             styles.dialog,
@@ -78,6 +80,15 @@ export function NotificationBellModal({
             ) : (
               items.map((item) => {
                 const isCritical = item.kind === 'FAIL' || item.kind === 'SNOOZE';
+                const linkedProposal =
+                  item.kind === 'PROPOSAL' && item.habit_id
+                    ? proposals.find(
+                        (pr) =>
+                          pr.habit.id === item.habit_id &&
+                          pr.myDecision !== 'APPROVED'
+                      )
+                    : undefined;
+
                 return (
                   <View
                     key={item.id}
@@ -106,12 +117,43 @@ export function NotificationBellModal({
                           {item.title}
                         </Text>
                       </View>
+                      <Text style={[styles.timeText, { color: p.textMuted }]}>
+                        {formatRelativeTime(item.created_at)}
+                      </Text>
                     </View>
-                    <Text
-                      style={[styles.itemBody, { color: p.textSecondary }]}
-                    >
+                    <Text style={[styles.itemBody, { color: p.textSecondary }]}>
                       {item.body}
                     </Text>
+
+                    {linkedProposal && onApproveProposal && onRejectProposal ? (
+                      <View style={styles.actions}>
+                        <Pressable
+                          onPress={() => {
+                            onApproveProposal(linkedProposal.habit.id);
+                            onClose();
+                          }}
+                          style={[styles.actBtn, { backgroundColor: p.accent }]}
+                        >
+                          <Text style={[styles.actText, { color: p.onAccent }]}>
+                            Aprobar
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() => {
+                            onRejectProposal(linkedProposal.habit.id);
+                            onClose();
+                          }}
+                          style={[
+                            styles.actBtnLine,
+                            { borderColor: p.borderStrong },
+                          ]}
+                        >
+                          <Text style={[styles.actText, { color: p.textPrimary }]}>
+                            Rechazar
+                          </Text>
+                        </Pressable>
+                      </View>
+                    ) : null}
                   </View>
                 );
               })
@@ -162,9 +204,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  list: {
-    marginTop: 4,
-  },
+  list: { marginTop: 4 },
   empty: {
     paddingVertical: 28,
     gap: 6,
@@ -183,12 +223,13 @@ const styles = StyleSheet.create({
   item: {
     paddingVertical: 12,
     borderBottomWidth: 1,
-    gap: 4,
+    gap: 6,
   },
   itemTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
   },
   itemTitleWrap: {
     flexDirection: 'row',
@@ -206,9 +247,35 @@ const styles = StyleSheet.create({
     fontSize: TYPO.size.sansSm,
     flex: 1,
   },
+  timeText: {
+    fontFamily: TYPO.family.mono,
+    fontSize: TYPO.size.monoSm,
+  },
   itemBody: {
     fontFamily: TYPO.family.sans,
     fontSize: TYPO.size.sansSm,
     lineHeight: 18,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 4,
+  },
+  actBtn: {
+    flex: 1,
+    borderRadius: 8,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  actBtnLine: {
+    flex: 1,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  actText: {
+    fontFamily: TYPO.family.sansSemi,
+    fontSize: TYPO.size.sansSm,
   },
 });
