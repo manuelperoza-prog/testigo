@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native generated folders (CNG / Prebuild)
+android/
+ios/
+
+# Secrets / Environment
+.env
+.env.local
+.env.*.local
+
+# OS / Editor
+.DS_Store
+*.log
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision

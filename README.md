@@ -1,0 +1,121 @@
+# Testigo
+
+Aplicación móvil multiplataforma (**React Native + Expo Prebuild / CNG** + módulos nativos **Kotlin / Swift** + **Supabase**) de **hábitos invasivos con presión social en grupos pequeños y evidencia fotográfica obligatoria**.
+
+> Documento maestro de decisiones y arquitectura: [`testigo-prompt-maestro-antigravity.md`](./testigo-prompt-maestro-antigravity.md)  
+> Prototipo web interactivo alineado: [`testigo-prototipo-web.html`](./testigo-prototipo-web.html)
+
+---
+
+## Pilares y reglas del producto
+
+- **Grupos pequeños y privacidad estricta:** máximo **3 grupos** por usuario y **5 miembros** por grupo (invitación por código único `TST-XXXX`). Hasta **3 hábitos privados** activos por usuario (100% invisibles para otros).
+- **Hábitos grupales por consenso total:** se proponen y requieren aprobación unánime en `habit_approvals` antes de activarse; una vez activos, todos los miembros deben cumplirlos. Las propuestas aparecen al abrir `Hoy` y pueden posponerse temporalmente (`Luego`) quedando disponibles en el **modal de la campanita**.
+- **Racha global:** cualquier fallo (timeout o rechazo grupal) la reinicia a `0`; los días sin hábitos programados la mantienen intacta.
+- **Escalado local invasivo:** recordatorios desde `T-15` hasta `T+90`, apertura a pantalla completa en `T+120` con una única opción de aplazar (`+30 min`) que notifica al grupo, y fallo definitivo en `T+150` (o `T+120` sin aplazar).
+- **Evidencia obligatoria y votación 12h:** captura en vivo o reciente (`<= 10 min`) comprimida a WebP (máx. 1080px). Subida únicamente desde **Hoy**; la pestaña **Fotos** es lectura + votación (`Cumplió` / `Trampa`) durante **12 horas**, con confirmación explícita en votos decisivos o grupos de 2 personas.
+- **Verificación en nube anti-evasión:** `pg_cron` genera las instancias diarias según `profiles.timezone` y evalúa vencimientos cada 5 minutos, publicando tarjetas grandes de `FALLO`, push FCM y correo de respaldo vía Resend.
+
+---
+
+## Sistema de diseño
+
+**Chroma Obsidian & Alabaster — Morado (Violet)** (registrado en `.agents/skills/skill-diseno-general/`):
+
+- **Doble modo persistente:** `Obsidian` (`#09090D` / `#111117`) y `Alabaster` (`#F7F7F9` / `#FFFFFF`), más opción `Sistema`.
+- **Acento principal Morado:** `#8B5CF6` (Dark) / `#6D28D9` (Light).
+- **Alto contraste 3 tonos Coral / Rojo crítico:** `#F43F5E` (Dark) / `#E11D48` (Light), reservado para CTAs prioritarios, `Trampa`, tarjetas `FALLO` y alarma `T+120m`.
+- **Tipografía estricta 3×3:** `Plus Jakarta Sans` (UI), `JetBrains Mono` (datos/etiquetas) y `DotGothic16` (porcentaje hero, horas, racha y widget).
+- **Iconografía:** 100% vector SVG (`lucide-react-native`, trazo `1.6px`), cero emojis.
+
+---
+
+## Stack tecnológico
+
+| Capa | Tecnología |
+| :--- | :--- |
+| App móvil | React Native `0.88.2` + TypeScript + Expo SDK `58` (Prebuild / CNG, **sin Expo Go**) |
+| Navegación y estilos | Expo Router (4 tabs) + NativeWind v4 + tokens tipados |
+| Motor nativo (en paralelo) | Kotlin (`AlarmManager`, `FullScreenIntent`, overlay, Glance) y Swift (`AlarmKit`, `WidgetKit`) |
+| Estado | Zustand + AsyncStorage |
+| Backend / BD | Supabase (`xrufzelqfchrdrahvivs`, `us-east-1`): PostgreSQL + RLS + Auth + Storage + Edge Functions + `pg_cron` |
+| Push y Email | Firebase Cloud Messaging (FCM) + Resend |
+
+---
+
+## Estructura del proyecto
+
+```text
+AppTestigo/
+├── .github/workflows/          # CI/CD (ci.yml, supabase-deploy.yml, eas-build.yml)
+├── .agents/skills/             # Skill de diseño Chroma Obsidian & Alabaster
+├── app/
+│   ├── _layout.tsx             # Fuentes, sesión Supabase, tema y guardia Auth
+│   ├── (auth)/                 # login.tsx, register.tsx, permissions-onboarding.tsx
+│   └── (tabs)/                 # Hoy, Fotos, Widget, Perfil
+├── src/
+│   ├── components/             # DotMatrixHeatmap, NotificationBellModal
+│   ├── lib/supabase.ts         # Cliente tipado Supabase + AsyncStorage
+│   ├── store/useAppStore.ts    # Zustand (sesión, perfil, tema persistente, modal campana)
+│   ├── theme/                  # tokens.ts y usePalette.ts
+│   └── types/database.ts       # Tipos generados desde Supabase
+└── supabase/
+    └── migrations/             # 0001_init.sql, 0002_harden_group_creator_trigger.sql
+```
+
+---
+
+## Desarrollo local
+
+1. **Instalar dependencias:**
+   ```bash
+   npm install --legacy-peer-deps
+   ```
+2. **Variables de entorno:**
+   Copia `.env.example` a `.env` y completa los valores de tu proyecto Supabase (nunca subas `.env` ni claves `service_role`):
+   ```env
+   EXPO_PUBLIC_SUPABASE_URL=https://xrufzelqfchrdrahvivs.supabase.co
+   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+   ```
+3. **Verificación de tipos y Prebuild nativo:**
+   ```bash
+   npm run typecheck
+   npx expo prebuild --platform android --no-install
+   ```
+4. **Ejecución (Development Build):**
+   ```bash
+   npm run android   # o npm run ios en macOS
+   ```
+
+---
+
+## CI/CD (GitHub Actions)
+
+| Workflow | Trigger | Qué ejecuta |
+| :--- | :--- | :--- |
+| [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) | `push` (`main`/`develop`), `pull_request` (`main`) | `npm run typecheck`, verificación de `expo prebuild --platform android --no-install --clean` y validación de migraciones SQL |
+| [`.github/workflows/supabase-deploy.yml`](./.github/workflows/supabase-deploy.yml) | `push` a `main` en `supabase/**` o manual | `supabase db push` cuando existen los secrets de Supabase |
+| [`.github/workflows/eas-build.yml`](./.github/workflows/eas-build.yml) | Tags `v*` o manual (`workflow_dispatch`) | Dispara compilación remota en EAS Build (`android` / `ios` / `all`) |
+
+### Secrets opcionales para activar despliegues automáticos
+
+Configúralos en **Settings → Secrets and variables → Actions** del repositorio:
+
+| Secret | Workflow | Descripción |
+| :--- | :--- | :--- |
+| `SUPABASE_ACCESS_TOKEN` | `supabase-deploy.yml` | Personal Access Token con alcance mínimo sobre el proyecto |
+| `SUPABASE_PROJECT_REF` | `supabase-deploy.yml` | `xrufzelqfchrdrahvivs` |
+| `SUPABASE_DB_PASSWORD` | `supabase-deploy.yml` | Contraseña de la base de datos Postgres de Supabase |
+| `EXPO_TOKEN` | `eas-build.yml` | Token de Expo / EAS para lanzar builds remotos |
+
+*(Si algún secret aún no está configurado, el workflow correspondiente se omite con un aviso informativo sin romper el pipeline.)*
+
+---
+
+## Estado por fases
+
+- [x] **Fase 1 — Base, Auth, Tema y Supabase:** Expo Prebuild SDK 58, 4 pestañas, tema Obsidian/Alabaster (Violet) persistente, Auth (login/registro), migraciones SQL con RLS sin advertencias de seguridad (`get_advisors`), tipos TypeScript generados, `tsc --noEmit` y `expo prebuild` (Android) verificados.
+- [ ] **Fase 2 — Grupos, Hábitos y Dashboard (`Hoy`):** grupos por código único (`TST-XXXX`), hábitos privados (máx. 3), propuestas grupales con aprobación unánime + botón `Luego` en campanita, y `Hoy` en vivo con Supabase.
+- [ ] **Fase 3 — Evidencia fotográfica, Feed (`Fotos`) y Votación 12h:** cámara en vivo, validación EXIF `<= 10 min`, compresión WebP, Storage privado, votación con confirmación y tarjetas grandes de `FALLO`.
+- [ ] **Fase 4 — Motor invasivo nativo y Widget (en paralelo):** módulo nativo Kotlin (Android) y Swift (iOS: `AlarmKit` + `WidgetKit`).
+- [ ] **Fase 5 — Edge Functions, FCM, `pg_cron` y Resend:** 5 funciones Deno, generación diaria server-side, push en tiempo real, correo de respaldo y prueba E2E.
