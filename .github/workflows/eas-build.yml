@@ -68,7 +68,7 @@ jobs:
 
       - name: Install dependencies
         if: steps.check.outputs.configured == 'true'
-        run: npm ci --legacy-peer-deps
+        run: npm ci
 
       - name: Determine release metadata
         id: meta
