@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["expo.modules.invasivealarm.InvasiveAlarmModule"]
+  },
+  "ios": {
+    "modules": ["InvasiveAlarmModule"]
+  }
+}

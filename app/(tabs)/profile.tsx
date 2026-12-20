@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LogOut, Plus, Share2, ShieldCheck } from 'lucide-react-native';
+import { AlertTriangle, LogOut, Plus, Share2, ShieldCheck } from 'lucide-react-native';
 import { supabase } from '@/src/lib/supabase';
 import {
   createGroup,
@@ -412,6 +412,28 @@ export default function ProfileScreen() {
             </Text>
           </View>
           <Text style={[styles.eyebrow, { color: p.textMuted }]}>VER</Text>
+        </Pressable>
+
+        {/* Test T+120m Alarm Takeover */}
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: '/alarm-takeover',
+              params: {
+                title: 'Simulación: Leer 20 páginas',
+                groupName: 'Escuadrón Demo',
+              },
+            })
+          }
+          style={[styles.linkRow, { borderBottomColor: p.borderHairline }]}
+        >
+          <View style={styles.linkLeft}>
+            <AlertTriangle size={18} color={p.contrastBase} strokeWidth={ICON_STROKE} />
+            <Text style={[styles.linkText, { color: p.textPrimary }]}>
+              Probar pantalla de alarma T+120m
+            </Text>
+          </View>
+          <Text style={[styles.eyebrow, { color: p.contrastBase }]}>DEMO</Text>
         </Pressable>
 
         {/* Sign Out */}

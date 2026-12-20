@@ -17,6 +17,10 @@ import { NotificationBellModal } from '@/src/components/NotificationBellModal';
 import { ProofCameraModal } from '@/src/components/ProofCameraModal';
 import { ProposalBanner } from '@/src/components/ProposalBanner';
 import {
+  cancelAlarmForLog,
+  syncTodayAlarmsAndWidget,
+} from '@/src/services/alarmSyncService';
+import {
   fetchMyGroupsAndFriends,
   type GroupWithMembers,
 } from '@/src/services/groupService';
@@ -69,6 +73,10 @@ export default function TodayScreen() {
       setNotifications(dash.notifications);
       setHeatmap(dash.heatmapLevels);
       setMemberTotals(dash.memberTotals);
+      void syncTodayAlarmsAndWidget({
+        items: dash.todayItems,
+        widgetDarkMode: p.mode === 'dark',
+      });
     } catch (err) {
       console.warn('Error loading dashboard:', err);
     }
@@ -403,10 +411,13 @@ export default function TodayScreen() {
         item={evidenceTarget}
         onClose={() => setEvidenceTarget(null)}
         onUploaded={() => {
+          if (evidenceTarget?.log?.id) {
+            void cancelAlarmForLog(evidenceTarget.log.id);
+          }
           void loadData();
           Alert.alert(
             'Evidencia subida',
-            'Tu hábito quedó completado. Revísalo en la pestaña Fotos.'
+            'Tu hábito quedó completado y se cancelaron las alarmas pendientes.'
           );
         }}
       />

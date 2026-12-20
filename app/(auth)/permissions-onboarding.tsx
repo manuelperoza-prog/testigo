@@ -1,23 +1,104 @@
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import React, { useCallback, useState } from 'react';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ShieldCheck } from 'lucide-react-native';
+import {
+  checkNativePermissions,
+  isNativeAlarmAvailable,
+  requestBatteryExemption,
+  requestExactAlarmPermission,
+  requestFullScreenIntentPermission,
+  requestOverlayPermission,
+  type NativePermissionStatus,
+} from '@/modules/invasive-alarm/src';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
-
-const PERMISSION_ITEMS = [
-  { name: 'Notificaciones', desc: 'Recordatorios T-15 hasta T+90 min' },
-  { name: 'Alarmas exactas', desc: 'SCHEDULE_EXACT_ALARM (Android) / AlarmKit (iOS)' },
-  { name: 'Pantalla completa', desc: 'USE_FULL_SCREEN_INTENT en T+120 min' },
-  { name: 'Mostrar sobre otras apps', desc: 'Overlay cuando el dispositivo está desbloqueado' },
-  { name: 'Cámara y capturas', desc: 'Evidencia en vivo + validación EXIF ≤ 10 min' },
-  { name: 'Exención de batería', desc: 'Evita que Xiaomi/Samsung/Oppo cierren alarmas' },
-];
 
 export default function PermissionsOnboardingScreen() {
   const p = usePalette();
   const router = useRouter();
+  const [status, setStatus] = useState<NativePermissionStatus>({
+    notifications: false,
+    exactAlarms: false,
+    fullScreenIntent: false,
+    overlay: false,
+    ignoringBatteryOptimizations: false,
+  });
+
+  const refresh = useCallback(async () => {
+    const next = await checkNativePermissions();
+    setStatus(next);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh])
+  );
+
+  const items: {
+    key: keyof NativePermissionStatus;
+    name: string;
+    desc: string;
+    onRequest: () => Promise<void>;
+  }[] = [
+    {
+      key: 'notifications',
+      name: 'Notificaciones',
+      desc: 'Recordatorios T-15 hasta T+90 min',
+      onRequest: async () => {
+        await requestExactAlarmPermission();
+        await refresh();
+      },
+    },
+    {
+      key: 'exactAlarms',
+      name: 'Alarmas exactas',
+      desc:
+        Platform.OS === 'ios'
+          ? 'AlarmKit / notificaciones críticas'
+          : 'SCHEDULE_EXACT_ALARM / setAlarmClock',
+      onRequest: async () => {
+        await requestExactAlarmPermission();
+        await refresh();
+      },
+    },
+    {
+      key: 'fullScreenIntent',
+      name: 'Pantalla completa',
+      desc: 'USE_FULL_SCREEN_INTENT en T+120 min',
+      onRequest: async () => {
+        await requestFullScreenIntentPermission();
+        await refresh();
+      },
+    },
+    {
+      key: 'overlay',
+      name: 'Mostrar sobre otras apps',
+      desc: 'SYSTEM_ALERT_WINDOW con pantalla desbloqueada',
+      onRequest: async () => {
+        await requestOverlayPermission();
+        await refresh();
+      },
+    },
+    {
+      key: 'ignoringBatteryOptimizations',
+      name: 'Exención de batería',
+      desc: 'Evita que Xiaomi/Samsung/Oppo maten alarmas',
+      onRequest: async () => {
+        await requestBatteryExemption();
+        await refresh();
+      },
+    },
+  ];
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
@@ -26,39 +107,58 @@ export default function PermissionsOnboardingScreen() {
           <View style={styles.iconRow}>
             <ShieldCheck size={20} color={p.accent} strokeWidth={ICON_STROKE} />
             <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-              CONFIGURACIÓN NATIVA · FASE 4
+              {isNativeAlarmAvailable
+                ? 'MÓDULO NATIVO ACTIVO'
+                : 'PREVIA WEB / SIN MÓDULO NATIVO'}
             </Text>
           </View>
           <Text style={[styles.title, { color: p.textPrimary }]}>
             Permisos críticos
           </Text>
           <Text style={[styles.subtitle, { color: p.textSecondary }]}>
-            Estos permisos se conectarán a los módulos nativos Kotlin y Swift en
-            la Fase 4 para garantizar las alarmas invasivas.
+            Concede cada permiso para asegurar que las alarmas locales en T+120
+            min se abran incluso con la pantalla bloqueada.
           </Text>
         </View>
 
         <View style={styles.list}>
-          {PERMISSION_ITEMS.map((item) => (
-            <View
-              key={item.name}
-              style={[styles.row, { borderBottomColor: p.borderHairline }]}
-            >
-              <View style={styles.rowText}>
-                <Text style={[styles.rowTitle, { color: p.textPrimary }]}>
-                  {item.name}
-                </Text>
-                <Text style={[styles.rowDesc, { color: p.textSecondary }]}>
-                  {item.desc}
-                </Text>
+          {items.map((item) => {
+            const granted = status[item.key];
+            return (
+              <View
+                key={item.key}
+                style={[styles.row, { borderBottomColor: p.borderHairline }]}
+              >
+                <View style={styles.rowText}>
+                  <Text style={[styles.rowTitle, { color: p.textPrimary }]}>
+                    {item.name}
+                  </Text>
+                  <Text style={[styles.rowDesc, { color: p.textSecondary }]}>
+                    {item.desc}
+                  </Text>
+                </View>
+
+                <Pressable
+                  onPress={() => void item.onRequest()}
+                  style={[
+                    styles.badge,
+                    {
+                      backgroundColor: granted ? p.accentSoft : p.contrastSoft,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.badgeText,
+                      { color: granted ? p.accent : p.contrastBase },
+                    ]}
+                  >
+                    {granted ? 'ACTIVO' : 'ACTIVAR'}
+                  </Text>
+                </Pressable>
               </View>
-              <View style={[styles.badge, { backgroundColor: p.contrastSoft }]}>
-                <Text style={[styles.badgeText, { color: p.contrastBase }]}>
-                  FASE 4
-                </Text>
-              </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         <Pressable
@@ -129,9 +229,9 @@ const styles = StyleSheet.create({
     fontSize: TYPO.size.sansSm,
   },
   badge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 6,
   },
   badgeText: {
     fontFamily: TYPO.family.mono,

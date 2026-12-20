@@ -141,6 +141,15 @@ export default function RootLayout() {
             contentStyle: { backgroundColor: palette.bgCanvas },
           }}
         />
+        <Stack.Screen
+          name="alarm-takeover"
+          options={{
+            presentation: 'fullScreenModal',
+            headerShown: false,
+            gestureEnabled: false,
+            contentStyle: { backgroundColor: palette.bgCanvas },
+          }}
+        />
       </Stack>
     </>
   );
