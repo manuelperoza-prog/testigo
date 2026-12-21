@@ -293,7 +293,7 @@ export function ProofCameraModal({
                       <>
                         <Upload size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
                         <Text style={[styles.btnText, { color: p.onAccent }]}>
-                          Comprimir a WebP y subir
+                          Subir
                         </Text>
                       </>
                     )}
@@ -317,7 +317,7 @@ export function ProofCameraModal({
                   >
                     <Camera size={16} color={p.onAccent} strokeWidth={ICON_STROKE} />
                     <Text style={[styles.btnText, { color: p.onAccent }]}>
-                      Tomar foto en vivo
+                      Tomar foto
                     </Text>
                   </Pressable>
 
