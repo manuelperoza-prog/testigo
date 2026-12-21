@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import {
   Image,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -49,6 +51,7 @@ export function ProofCameraModal({
   const [proofSource, setProofSource] = useState<ProofSource>('live_camera');
   const [capturedAtIso, setCapturedAtIso] = useState<string | null>(null);
   const [originalWidth, setOriginalWidth] = useState<number | undefined>(undefined);
+  const [caption, setCaption] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -57,6 +60,7 @@ export function ProofCameraModal({
     setPreviewUri(null);
     setCapturedAtIso(null);
     setOriginalWidth(undefined);
+    setCaption('');
     setError(null);
     setBusy(false);
     onClose();
@@ -168,6 +172,7 @@ export function ProofCameraModal({
         compressedBase64: compressed.base64,
         proofSource,
         capturedAtIso,
+        caption,
       });
       resetAndClose();
       onUploaded();
@@ -187,7 +192,10 @@ export function ProofCameraModal({
       animationType="slide"
       onRequestClose={resetAndClose}
     >
-      <View style={styles.backdrop}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.backdrop}
+      >
         <View
           style={[
             styles.sheet,
@@ -279,6 +287,21 @@ export function ProofCameraModal({
 
               {previewUri ? (
                 <View style={styles.actionsStack}>
+                  <TextInput
+                    value={caption}
+                    onChangeText={setCaption}
+                    placeholder="Agregar un mensaje (opcional)"
+                    placeholderTextColor={p.textMuted}
+                    maxLength={240}
+                    style={[
+                      styles.captionInput,
+                      {
+                        backgroundColor: p.bgCanvas,
+                        borderColor: p.borderStrong,
+                        color: p.textPrimary,
+                      },
+                    ]}
+                  />
                   <Pressable
                     disabled={busy}
                     onPress={() => void handleUpload()}
@@ -336,7 +359,7 @@ export function ProofCameraModal({
             </View>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -439,6 +462,14 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   actionsStack: { gap: 8 },
+  captionInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontFamily: TYPO.family.sans,
+    fontSize: TYPO.size.sansSm,
+  },
   btnFull: {
     borderRadius: 8,
     paddingVertical: 13,
