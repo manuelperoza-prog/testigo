@@ -43,14 +43,14 @@ jobs:
         if: steps.check.outputs.configured == 'true'
         run: |
           supabase link --project-ref "$SUPABASE_PROJECT_REF"
-          supabase db push --remote -p "$SUPABASE_DB_PASSWORD"
+          supabase db push --remote -p "$SUPABASE_DB_PASSWORD" --yes
 
       - name: Deploy all Edge Functions
         if: steps.check.outputs.configured == 'true'
         run: |
-          supabase functions deploy join-group-by-code --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy propose-or-approve-group-habit --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy cast-evidence-vote --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy snooze-habit-log --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy send-welcome-email --project-ref "$SUPABASE_PROJECT_REF"
-          supabase functions deploy evaluate-overdue-habits --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt
+          supabase functions deploy join-group-by-code --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy propose-or-approve-group-habit --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy cast-evidence-vote --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy snooze-habit-log --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy send-welcome-email --project-ref "$SUPABASE_PROJECT_REF" --yes
+          supabase functions deploy evaluate-overdue-habits --project-ref "$SUPABASE_PROJECT_REF" --no-verify-jwt --yes
