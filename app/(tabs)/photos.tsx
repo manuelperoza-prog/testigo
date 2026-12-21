@@ -13,7 +13,6 @@ import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, Lock, User, Users } from 'lucide-react-native';
 import { PixelRefreshBanner } from '@/src/components/DotLoader';
-import { FailFeedCard } from '@/src/components/FailFeedCard';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { VoteBar } from '@/src/components/VoteBar';
 import {
@@ -25,11 +24,10 @@ import { useAppStore } from '@/src/store/useAppStore';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
 
-type FeedFilter = 'all' | 'fails' | 'votable' | 'private';
+type FeedFilter = 'all' | 'votable' | 'private';
 
 const FILTERS: { id: FeedFilter; label: string }[] = [
   { id: 'all', label: 'TODOS' },
-  { id: 'fails', label: 'FALLOS' },
   { id: 'votable', label: 'POR VOTAR' },
   { id: 'private', label: 'PRIVADAS' },
 ];
@@ -89,7 +87,6 @@ export default function PhotosScreen() {
   const filtered = useMemo(() => {
     return items.filter((item) => {
       if (filter === 'all') return true;
-      if (filter === 'fails') return item.log.status === 'FAILED';
       if (filter === 'private') return item.log.habit_scope === 'PRIVATE';
       if (filter === 'votable') {
         return (
@@ -168,16 +165,11 @@ export default function PhotosScreen() {
               </Text>
               <Text style={[styles.emptyBody, { color: p.textSecondary }]}>
                 La subida de fotos ocurre siempre en la pestaña Hoy. Aquí verás
-                las evidencias de tus grupos, tus privadas y las tarjetas de
-                FALLO.
+                las evidencias de tus grupos y tus hábitos privados.
               </Text>
             </View>
           ) : (
             filtered.map((item) => {
-              if (item.log.status === 'FAILED') {
-                return <FailFeedCard key={item.log.id} item={item} />;
-              }
-
               const isPriv = item.log.habit_scope === 'PRIVATE';
               const isPers = item.log.habit_scope === 'PERSONAL';
               const ScopeIcon = isPriv ? Lock : isPers ? User : Users;

@@ -153,7 +153,7 @@ export async function fetchPhotosFeed(userId: string): Promise<FeedItem[]> {
   const { data: logs, error: logsErr } = await supabase
     .from('habit_logs')
     .select('*')
-    .in('status', ['COMPLETED', 'FAILED'])
+    .eq('status', 'COMPLETED')
     .order('created_at', { ascending: false })
     .limit(40);
 
