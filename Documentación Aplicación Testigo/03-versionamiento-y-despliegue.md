@@ -27,9 +27,9 @@ En `eas.json`, los perfiles `preview` y `production` tienen `"autoIncrement": tr
    git push origin main --tags
    ```
 3. GitHub Actions (`.github/workflows/eas-build.yml`):
-   - Inicia la compilación en **EAS Build** para **Android (APK)** e **iOS**.
-   - Crea automáticamente el **GitHub Release `v0.2.0`** con notas autogeneradas desde los commits.
-4. Cuando EAS termine el build, adjunta el `.apk` al Release en GitHub (para que tus usuarios puedan descargarlo directo desde `Releases` y desde el comprobador in-app!).
+   - Ejecuta la compilación en **EAS Build** (`--wait --json`) para generar el **Android (APK)**.
+   - Descarga automáticamente el `.apk` generado desde Expo (`artifacts.buildUrl`).
+   - Crea automáticamente el **GitHub Release `v0.2.0`** con notas autogeneradas **y el `.apk` ya adjunto en Assets**, listo para descargar desde `Releases` y desde el comprobador in-app.
 
 ---
 
