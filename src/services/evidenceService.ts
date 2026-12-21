@@ -17,6 +17,15 @@ export interface FeedItem {
   isMine: boolean;
 }
 
+export interface HabitChangeNotice {
+  id: string;
+  title: string;
+  body: string;
+  groupName: string | null;
+  createdAt: string;
+  isDelete: boolean;
+}
+
 export function buildStoragePath(params: {
   scope: HabitScope;
   userId: string;
@@ -243,4 +252,39 @@ export async function castEvidenceVote(logId: string, vote: 'VALID' | 'REJECT') 
   if (error) throw new Error(error.message || 'No se pudo registrar tu voto.');
   if (data?.error) throw new Error(data.message || data.error);
   return data;
+}
+
+export async function fetchHabitChangeNotices(
+  userId: string
+): Promise<HabitChangeNotice[]> {
+  const { data: rows, error } = await supabase
+    .from('notifications')
+    .select('id, title, body, group_id, created_at')
+    .eq('user_id', userId)
+    .eq('kind', 'HABIT_CHANGE')
+    .order('created_at', { ascending: false })
+    .limit(20);
+
+  if (error || !rows || rows.length === 0) return [];
+
+  const groupIds = Array.from(
+    new Set(rows.map((r) => r.group_id).filter(Boolean) as string[])
+  );
+  let groupMap = new Map<string, string>();
+  if (groupIds.length > 0) {
+    const { data: groups } = await supabase
+      .from('groups')
+      .select('id, name')
+      .in('id', groupIds);
+    groupMap = new Map((groups ?? []).map((g) => [g.id, g.name]));
+  }
+
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    body: r.body,
+    groupName: r.group_id ? (groupMap.get(r.group_id) ?? 'Grupo') : null,
+    createdAt: r.created_at,
+    isDelete: r.title.includes(' eliminó: '),
+  }));
 }
