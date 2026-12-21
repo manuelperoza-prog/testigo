@@ -17,6 +17,7 @@ import { ConfirmModal } from '@/src/components/ConfirmModal';
 import { DotLoader, PixelRefreshBanner } from '@/src/components/DotLoader';
 import { EditHabitModal } from '@/src/components/EditHabitModal';
 import { EditProfileModal } from '@/src/components/EditProfileModal';
+import { FriendNextHabitModal } from '@/src/components/FriendNextHabitModal';
 import { MyHabitsModal } from '@/src/components/MyHabitsModal';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
@@ -65,6 +66,7 @@ export default function ProfileScreen() {
 
   const [groups, setGroups] = useState<GroupWithMembers[]>([]);
   const [friends, setFriends] = useState<FriendSummary[]>([]);
+  const [selectedFriend, setSelectedFriend] = useState<FriendSummary | null>(null);
   const [privateCount, setPrivateCount] = useState(0);
   const [newGroupName, setNewGroupName] = useState('');
   const [joinCode, setJoinCode] = useState('');
@@ -561,17 +563,18 @@ export default function ProfileScreen() {
           ) : (
             <View style={styles.friendsWrap}>
               {friends.map((f) => (
-                <View
+                <Pressable
                   key={f.user_id}
+                  onPress={() => setSelectedFriend(f)}
                   style={[
                     styles.friendPill,
-                    { backgroundColor: p.bgElevated, borderColor: p.borderHairline },
+                    { backgroundColor: p.bgElevated, borderColor: p.borderStrong },
                   ]}
                 >
                   <Text style={[styles.friendText, { color: p.textPrimary }]}>
                     {f.display_name} · {f.current_streak}D
                   </Text>
-                </View>
+                </Pressable>
               ))}
             </View>
           )}
@@ -705,6 +708,12 @@ export default function ProfileScreen() {
         habits={ownedHabits}
         onEdit={(h) => setEditHabitTarget(h)}
         onDelete={(h) => setDeleteHabitTarget(h)}
+      />
+
+      <FriendNextHabitModal
+        friend={selectedFriend}
+        groups={groups}
+        onClose={() => setSelectedFriend(null)}
       />
 
       {session?.user ? (
