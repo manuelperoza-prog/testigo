@@ -12,11 +12,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LogOut, Pencil, Plus, RefreshCw, Share2, ShieldCheck, Trash2 } from 'lucide-react-native';
+import { ChevronDown, ListChecks, LogOut, Pencil, Plus, RefreshCw, Share2, ShieldCheck } from 'lucide-react-native';
 import { ConfirmModal } from '@/src/components/ConfirmModal';
 import { DotLoader, PixelRefreshBanner } from '@/src/components/DotLoader';
 import { EditHabitModal } from '@/src/components/EditHabitModal';
 import { EditProfileModal } from '@/src/components/EditProfileModal';
+import { MyHabitsModal } from '@/src/components/MyHabitsModal';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
 import { supabase } from '@/src/lib/supabase';
@@ -30,7 +31,6 @@ import {
   fetchTodayDashboard,
   type HabitRow,
 } from '@/src/services/habitService';
-import { formatShortTime } from '@/src/utils/dates';
 import {
   checkForAppUpdate,
   getCurrentAppVersion,
@@ -75,6 +75,7 @@ export default function ProfileScreen() {
   const [leaveTarget, setLeaveTarget] = useState<GroupWithMembers | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [ownedHabits, setOwnedHabits] = useState<HabitRow[]>([]);
+  const [myHabitsOpen, setMyHabitsOpen] = useState(false);
   const [editHabitTarget, setEditHabitTarget] = useState<HabitRow | null>(null);
   const [deleteHabitTarget, setDeleteHabitTarget] = useState<HabitRow | null>(null);
   const [deletingHabit, setDeletingHabit] = useState(false);
@@ -637,91 +638,24 @@ export default function ProfileScreen() {
           )}
         </Pressable>
 
-        {/* My Habits management (edit / delete) right above Sign Out */}
-        <View style={[styles.section, { borderBottomColor: p.borderHairline }]}>
-          <View style={styles.sectionHead}>
-            <Text style={[styles.eyebrow, { color: p.textMuted }]}>MIS HÁBITOS</Text>
-            <Text style={[styles.eyebrow, { color: p.textMuted }]}>
-              {ownedHabits.length} CREADOS
-            </Text>
+        {/* My Habits notification-style dropdown trigger right above Sign Out */}
+        <Pressable
+          onPress={() => setMyHabitsOpen(true)}
+          style={[styles.linkRow, { borderBottomColor: p.borderHairline }]}
+        >
+          <View style={styles.linkLeft}>
+            <ListChecks size={18} color={p.accent} strokeWidth={ICON_STROKE} />
+            <View>
+              <Text style={[styles.linkText, { color: p.textPrimary }]}>
+                Mis hábitos
+              </Text>
+              <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                {ownedHabits.length} CREADOS · EDITAR O ELIMINAR
+              </Text>
+            </View>
           </View>
-
-          {ownedHabits.length === 0 ? (
-            <Text style={[styles.sub, { color: p.textSecondary }]}>
-              No has creado hábitos todavía. Toca "+ Nuevo" en la pestaña Hoy.
-            </Text>
-          ) : (
-            ownedHabits.map((h) => {
-              const scopeTag =
-                h.habit_scope === 'PRIVATE'
-                  ? 'PRIVADO'
-                  : h.habit_scope === 'PERSONAL'
-                  ? 'PERSONAL'
-                  : 'GRUPAL';
-              const dayNames = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
-              const daysSummary =
-                h.days_of_week.length === 7
-                  ? 'TODOS LOS DÍAS'
-                  : h.days_of_week.map((d) => dayNames[d] ?? '').join(' ');
-
-              return (
-                <View
-                  key={h.id}
-                  style={[
-                    styles.habitRow,
-                    {
-                      backgroundColor: p.bgElevated,
-                      borderColor: p.borderHairline,
-                      opacity: h.active ? 1 : 0.65,
-                    },
-                  ]}
-                >
-                  <View style={styles.habitLeft}>
-                    <Text style={[styles.habitTime, { color: h.active ? p.accent : p.textMuted }]}>
-                      {formatShortTime(h.scheduled_time)}
-                    </Text>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text
-                        style={[styles.habitTitle, { color: p.textPrimary }]}
-                        numberOfLines={1}
-                      >
-                        {h.title}
-                      </Text>
-                      <Text style={[styles.eyebrow, { color: p.textMuted }]} numberOfLines={1}>
-                        {scopeTag} · {h.active ? daysSummary : 'PAUSADO'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.habitActions}>
-                    <Pressable
-                      onPress={() => setEditHabitTarget(h)}
-                      hitSlop={6}
-                      accessibilityLabel={`Editar ${h.title}`}
-                      style={[
-                        styles.habitActionBtn,
-                        { backgroundColor: p.bgCanvas, borderColor: p.borderStrong },
-                      ]}
-                    >
-                      <Pencil size={14} color={p.accent} strokeWidth={ICON_STROKE} />
-                    </Pressable>
-                    <Pressable
-                      onPress={() => setDeleteHabitTarget(h)}
-                      hitSlop={6}
-                      accessibilityLabel={`Eliminar ${h.title}`}
-                      style={[
-                        styles.habitActionBtn,
-                        { backgroundColor: p.contrastSoft, borderColor: p.contrastBase },
-                      ]}
-                    >
-                      <Trash2 size={14} color={p.contrastBase} strokeWidth={ICON_STROKE} />
-                    </Pressable>
-                  </View>
-                </View>
-              );
-            })
-          )}
-        </View>
+          <ChevronDown size={18} color={p.textMuted} strokeWidth={ICON_STROKE} />
+        </Pressable>
 
         {/* Sign Out */}
         <Pressable
@@ -763,6 +697,14 @@ export default function ProfileScreen() {
         busy={deletingHabit}
         onCancel={() => setDeleteHabitTarget(null)}
         onConfirm={() => void confirmDeleteHabit()}
+      />
+
+      <MyHabitsModal
+        visible={myHabitsOpen}
+        onClose={() => setMyHabitsOpen(false)}
+        habits={ownedHabits}
+        onEdit={(h) => setEditHabitTarget(h)}
+        onDelete={(h) => setDeleteHabitTarget(h)}
       />
 
       {session?.user ? (
