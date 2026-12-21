@@ -55,9 +55,6 @@ export default function CreateHabitScreen() {
       if (!mounted) return;
       setGroups(grpData.groups);
       setPrivateCount(privRes.count ?? 0);
-      if (grpData.groups.length > 0) {
-        setSelectedGroupId(grpData.groups[0].id);
-      }
     });
     return () => {
       mounted = false;
@@ -228,7 +225,14 @@ export default function CreateHabitScreen() {
                 return (
                   <Pressable
                     key={key}
-                    onPress={() => setScope(key)}
+                    onPress={() => {
+                      setScope(key);
+                      if (key === 'GROUP' && !selectedGroupId && groups.length > 0) {
+                        setSelectedGroupId(groups[0].id);
+                      } else if (key === 'PERSONAL') {
+                        setSelectedGroupId(null);
+                      }
+                    }}
                     style={[
                       styles.scopeCard,
                       {
