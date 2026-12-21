@@ -86,6 +86,7 @@ export async function uploadProofAndCompleteLog(params: {
   compressedBase64?: string;
   proofSource: ProofSource;
   capturedAtIso: string;
+  caption?: string;
 }): Promise<HabitLogRow> {
   const {
     log,
@@ -94,6 +95,7 @@ export async function uploadProofAndCompleteLog(params: {
     compressedBase64,
     proofSource,
     capturedAtIso,
+    caption,
   } = params;
 
   const storagePath = buildStoragePath({
@@ -137,6 +139,7 @@ export async function uploadProofAndCompleteLog(params: {
       photo_path: storagePath,
       photo_captured_at: capturedAtIso,
       proof_source: proofSource,
+      caption: caption?.trim() ? caption.trim() : null,
     })
     .eq('id', log.id)
     .select()

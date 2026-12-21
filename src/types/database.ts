@@ -160,6 +160,7 @@ export type Database = {
       }
       habit_logs: {
         Row: {
+          caption: string | null
           completed_at: string | null
           created_at: string
           deadline_at: string
@@ -182,6 +183,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          caption?: string | null
           completed_at?: string | null
           created_at?: string
           deadline_at: string
@@ -203,6 +205,7 @@ export type Database = {
           voting_expires_at?: string | null
         }
         Update: {
+          caption?: string | null
           completed_at?: string | null
           created_at?: string
           deadline_at?: string

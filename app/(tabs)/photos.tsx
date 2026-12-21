@@ -294,6 +294,12 @@ export default function PhotosScreen() {
                     </View>
                   </View>
 
+                  {item.log.caption ? (
+                    <Text style={[styles.captionText, { color: p.textPrimary }]}>
+                      {item.log.caption}
+                    </Text>
+                  ) : null}
+
                   {!item.isMine && !isPriv ? (
                     <VoteBar
                       item={item}
@@ -442,5 +448,10 @@ const styles = StyleSheet.create({
     color: '#F4F4F8',
     fontFamily: TYPO.family.mono,
     fontSize: TYPO.size.monoSm,
+  },
+  captionText: {
+    fontFamily: TYPO.family.sans,
+    fontSize: TYPO.size.sansSm,
+    lineHeight: 19,
   },
 });
