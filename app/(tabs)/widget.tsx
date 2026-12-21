@@ -241,7 +241,7 @@ export default function WidgetScreen() {
         <View style={[styles.row, { borderBottomColor: p.borderHairline }]}>
           <View style={styles.rowText}>
             <Text style={[styles.rowTitle, { color: p.textPrimary }]}>
-              Superficie Obsidian en widget
+              Tema oscuro en widget
             </Text>
             <Text style={[styles.rowSub, { color: p.textSecondary }]}>
               Alterna el fondo nativo entre oscuro y claro

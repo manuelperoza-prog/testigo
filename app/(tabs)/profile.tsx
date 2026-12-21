@@ -49,8 +49,8 @@ import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO, type ThemePreference } from '@/src/theme/tokens';
 
 const THEME_OPTIONS: { key: ThemePreference; label: string }[] = [
-  { key: 'light', label: 'ALABASTER' },
-  { key: 'dark', label: 'OBSIDIAN' },
+  { key: 'light', label: 'CLARO' },
+  { key: 'dark', label: 'OSCURO' },
   { key: 'system', label: 'SISTEMA' },
 ];
 
