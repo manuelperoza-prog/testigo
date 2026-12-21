@@ -165,6 +165,7 @@ export function ProofCameraModal({
         log: item.log,
         habitScope: item.habit.habit_scope as 'PRIVATE' | 'PERSONAL' | 'GROUP',
         compressedUri: compressed.uri,
+        compressedBase64: compressed.base64,
         proofSource,
         capturedAtIso,
       });

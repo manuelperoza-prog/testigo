@@ -100,7 +100,10 @@ export default function WidgetScreen() {
           <View
             style={[
               styles.widgetCard,
-              { backgroundColor: w.bgCanvas, borderColor: w.borderStrong },
+              {
+                backgroundColor: darkWidget ? w.bgCanvas : w.bgElevated,
+                borderColor: w.borderStrong,
+              },
             ]}
           >
             <View style={styles.wTop}>
@@ -293,7 +296,7 @@ const styles = StyleSheet.create({
   widgetCard: {
     borderWidth: 1,
     borderRadius: 18,
-    padding: 16,
+    padding: 18,
     gap: 12,
   },
   wTop: {
@@ -326,7 +329,7 @@ const styles = StyleSheet.create({
     fontSize: TYPO.size.sansMd,
   },
   wBar: {
-    height: 4,
+    height: 6,
     borderRadius: 99,
     overflow: 'hidden',
   },

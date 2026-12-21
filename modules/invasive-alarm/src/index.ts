@@ -9,6 +9,7 @@ export interface HabitAlarmPayload {
   scheduledAtEpochMs: number;
   deadlineAtEpochMs: number;
   soundEnabled: boolean;
+  alreadySnoozed?: boolean;
 }
 
 export interface NativePermissionStatus {
@@ -27,6 +28,7 @@ export interface WidgetSnapshot {
   overdueCount: number;
   nextTitle: string;
   nextMeta: string;
+  nextOverdue?: boolean;
   darkMode: boolean;
   updatedAtIso: string;
 }
@@ -36,10 +38,13 @@ interface InvasiveAlarmNative {
   cancelHabitChain(logId: string): Promise<boolean>;
   dismissActiveAlarm(): Promise<boolean>;
   checkPermissions(): Promise<NativePermissionStatus>;
+  requestNotificationSettings(): Promise<void>;
   requestExactAlarmPermission(): Promise<void>;
   requestFullScreenIntentPermission(): Promise<void>;
   requestOverlayPermission(): Promise<void>;
   requestBatteryExemption(): Promise<void>;
+  triggerTestNotification(): Promise<boolean>;
+  triggerTestFullScreenAlarm(): Promise<boolean>;
   updateWidgetData(snapshotJson: string): Promise<boolean>;
 }
 
@@ -78,8 +83,22 @@ export async function checkNativePermissions(): Promise<NativePermissionStatus> 
   return NativeModule.checkPermissions();
 }
 
+export async function requestNotificationSettings(): Promise<void> {
+  await NativeModule?.requestNotificationSettings();
+}
+
 export async function requestExactAlarmPermission(): Promise<void> {
   await NativeModule?.requestExactAlarmPermission();
+}
+
+export async function triggerTestNotification(): Promise<boolean> {
+  if (!NativeModule) return false;
+  return NativeModule.triggerTestNotification();
+}
+
+export async function triggerTestFullScreenAlarm(): Promise<boolean> {
+  if (!NativeModule) return false;
+  return NativeModule.triggerTestFullScreenAlarm();
 }
 
 export async function requestFullScreenIntentPermission(): Promise<void> {

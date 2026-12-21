@@ -33,14 +33,68 @@ export function buildStoragePath(params: {
   return `personal/${userId}/${logId}.webp`;
 }
 
+const BASE64_CHARS =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function base64ToArrayBuffer(base64: string): ArrayBuffer {
+  const clean = base64.replace(/^data:[^;]+;base64,/, '').replace(/[^A-Za-z0-9+/=]/g, '');
+  const len = clean.length;
+  let padding = 0;
+  if (clean.endsWith('==')) padding = 2;
+  else if (clean.endsWith('=')) padding = 1;
+
+  const byteLength = (len * 3) / 4 - padding;
+  const bytes = new Uint8Array(byteLength);
+  let p = 0;
+
+  for (let i = 0; i < len; i += 4) {
+    const c1 = BASE64_CHARS.indexOf(clean[i]);
+    const c2 = BASE64_CHARS.indexOf(clean[i + 1]);
+    const c3 = clean[i + 2] === '=' ? 0 : BASE64_CHARS.indexOf(clean[i + 2]);
+    const c4 = clean[i + 3] === '=' ? 0 : BASE64_CHARS.indexOf(clean[i + 3]);
+
+    const triplet = (c1 << 18) | (c2 << 12) | (c3 << 6) | c4;
+    if (p < byteLength) bytes[p++] = (triplet >> 16) & 0xff;
+    if (p < byteLength) bytes[p++] = (triplet >> 8) & 0xff;
+    if (p < byteLength) bytes[p++] = triplet & 0xff;
+  }
+
+  return bytes.buffer;
+}
+
+async function readUriAsArrayBuffer(uri: string): Promise<ArrayBuffer> {
+  const response = await fetch(uri);
+  const blob = await response.blob();
+  return await new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (reader.result instanceof ArrayBuffer) {
+        resolve(reader.result);
+      } else {
+        reject(new Error('No se pudo leer la imagen en memoria.'));
+      }
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('Error leyendo archivo.'));
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 export async function uploadProofAndCompleteLog(params: {
   log: HabitLogRow;
   habitScope: HabitScope;
   compressedUri: string;
+  compressedBase64?: string;
   proofSource: ProofSource;
   capturedAtIso: string;
 }): Promise<HabitLogRow> {
-  const { log, habitScope, compressedUri, proofSource, capturedAtIso } = params;
+  const {
+    log,
+    habitScope,
+    compressedUri,
+    compressedBase64,
+    proofSource,
+    capturedAtIso,
+  } = params;
 
   const storagePath = buildStoragePath({
     scope: habitScope,
@@ -49,10 +103,11 @@ export async function uploadProofAndCompleteLog(params: {
     logId: log.id,
   });
 
-  // Read file URI into Blob/ArrayBuffer compatible with both RN and Web
-  const response = await fetch(compressedUri);
-  const blob = await response.blob();
-  const arrayBuffer = await blob.arrayBuffer();
+  // React Native Blob lacks .arrayBuffer(); decode ImageManipulator base64 directly
+  // or fall back to FileReader.readAsArrayBuffer.
+  const arrayBuffer = compressedBase64
+    ? base64ToArrayBuffer(compressedBase64)
+    : await readUriAsArrayBuffer(compressedUri);
 
   const { error: uploadError } = await supabase.storage
     .from('habit-proofs')

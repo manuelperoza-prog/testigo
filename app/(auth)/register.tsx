@@ -8,6 +8,8 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { Platform } from 'react-native';
+import * as Linking from 'expo-linking';
 import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { UserPlus } from 'lucide-react-native';
@@ -40,10 +42,18 @@ export default function RegisterScreen() {
     setError(null);
     setInfo(null);
 
+    const emailRedirectTo =
+      Platform.OS === 'web'
+        ? typeof window !== 'undefined'
+          ? `${window.location.origin}/`
+          : undefined
+        : Linking.createURL('auth/callback');
+
     const { data, error: authError } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
       password,
       options: {
+        emailRedirectTo,
         data: {
           display_name: displayName.trim(),
         },

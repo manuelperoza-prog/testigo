@@ -89,7 +89,7 @@ export function validateRecentCaptureTimestamp(
 export async function compressProofToWebP(
   uri: string,
   originalWidth?: number
-): Promise<{ uri: string; width: number; height: number }> {
+): Promise<{ uri: string; width: number; height: number; base64?: string }> {
   const actions: ImageManipulator.Action[] =
     originalWidth && originalWidth > MAX_IMAGE_WIDTH
       ? [{ resize: { width: MAX_IMAGE_WIDTH } }]
@@ -100,11 +100,13 @@ export async function compressProofToWebP(
   const result = await ImageManipulator.manipulateAsync(uri, actions, {
     compress: WEBP_QUALITY,
     format: ImageManipulator.SaveFormat.WEBP,
+    base64: true,
   });
 
   return {
     uri: result.uri,
     width: result.width,
     height: result.height,
+    base64: result.base64,
   };
 }

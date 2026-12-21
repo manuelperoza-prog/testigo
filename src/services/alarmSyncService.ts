@@ -22,22 +22,27 @@ export async function syncTodayAlarmsAndWidget(params: {
     soundEnabled = true,
   } = params;
 
-  // 1. Schedule pending/snoozed chains; cancel completed/failed chains
+  // 1. Schedule pending/snoozed chains; cancel completed/failed chains (never block widget sync)
   await Promise.all(
     items.map(async (it) => {
       if (!it.log) return;
-      if (it.log.status === 'PENDING' || it.log.status === 'SNOOZED') {
-        await scheduleHabitChain({
-          logId: it.log.id,
-          habitId: it.habit.id,
-          title: it.habit.title,
-          groupName: it.groupName ?? (it.habit.habit_scope === 'PRIVATE' ? 'Privado' : 'Personal'),
-          scheduledAtEpochMs: new Date(it.log.scheduled_at).getTime(),
-          deadlineAtEpochMs: new Date(it.log.deadline_at).getTime(),
-          soundEnabled,
-        });
-      } else {
-        await cancelHabitChain(it.log.id);
+      try {
+        if (it.log.status === 'PENDING' || it.log.status === 'SNOOZED') {
+          await scheduleHabitChain({
+            logId: it.log.id,
+            habitId: it.habit.id,
+            title: it.habit.title,
+            groupName: it.groupName ?? (it.habit.habit_scope === 'PRIVATE' ? 'Privado' : 'Personal'),
+            scheduledAtEpochMs: new Date(it.log.scheduled_at).getTime(),
+            deadlineAtEpochMs: new Date(it.log.deadline_at).getTime(),
+            soundEnabled,
+            alreadySnoozed: it.log.status === 'SNOOZED',
+          });
+        } else {
+          await cancelHabitChain(it.log.id);
+        }
+      } catch (err) {
+        console.warn('Error syncing alarm chain for log', it.log.id, err);
       }
     })
   );
@@ -54,6 +59,7 @@ export async function syncTodayAlarmsAndWidget(params: {
   );
   const urgent =
     overdueItems[0] ?? items.find((i) => i.log?.status === 'PENDING') ?? items[0];
+  const urgentOverdue = Boolean(urgent && overdueItems.includes(urgent));
 
   const snapshot: WidgetSnapshot = {
     label: widgetGroupLabel,
@@ -63,10 +69,11 @@ export async function syncTodayAlarmsAndWidget(params: {
     overdueCount: overdueItems.length,
     nextTitle: urgent ? urgent.habit.title : 'Sin pendientes',
     nextMeta: urgent?.log
-      ? overdueItems.includes(urgent)
+      ? urgentOverdue
         ? `T+${computeDelayMinutes(urgent.log.scheduled_at)} MIN`
-        : `${done} / ${total} HECHOS`
-      : `${done} / ${total} HECHOS`,
+        : urgent.habit.scheduled_time.slice(0, 5)
+      : 'OK',
+    nextOverdue: urgentOverdue,
     darkMode: widgetDarkMode,
     updatedAtIso: new Date().toISOString(),
   };

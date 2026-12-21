@@ -58,6 +58,7 @@ export default function RootLayout() {
   // Hydrate Supabase session & subscribe to auth changes
   useEffect(() => {
     let mounted = true;
+    const welcomeAttempted = new Set<string>();
 
     async function loadProfile(userId: string) {
       const { data } = await supabase
@@ -73,6 +74,10 @@ export default function RootLayout() {
           data.theme_preference === 'system'
         ) {
           setThemePreference(data.theme_preference);
+        }
+        if (!data.welcome_email_sent_at && !welcomeAttempted.has(userId)) {
+          welcomeAttempted.add(userId);
+          supabase.functions.invoke('send-welcome-email').catch(() => {});
         }
       }
     }

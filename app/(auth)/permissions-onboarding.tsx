@@ -1,5 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import {
+  Alert,
+  PermissionsAndroid,
   Platform,
   Pressable,
   ScrollView,
@@ -9,14 +11,17 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ShieldCheck } from 'lucide-react-native';
+import { BellRing, ShieldCheck } from 'lucide-react-native';
 import {
   checkNativePermissions,
   isNativeAlarmAvailable,
   requestBatteryExemption,
   requestExactAlarmPermission,
   requestFullScreenIntentPermission,
+  requestNotificationSettings,
   requestOverlayPermission,
+  triggerTestFullScreenAlarm,
+  triggerTestNotification,
   type NativePermissionStatus,
 } from '@/modules/invasive-alarm/src';
 import { usePalette } from '@/src/theme/usePalette';
@@ -44,6 +49,48 @@ export default function PermissionsOnboardingScreen() {
     }, [refresh])
   );
 
+  async function requestNotifications() {
+    if (Platform.OS === 'android') {
+      if (Number(Platform.Version) >= 33 && PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS) {
+        const res = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+        );
+        if (res !== PermissionsAndroid.RESULTS.GRANTED) {
+          await requestNotificationSettings();
+        }
+      } else {
+        await requestNotificationSettings();
+      }
+    }
+    await refresh();
+  }
+
+  async function handleTestNotification() {
+    const ok = await triggerTestNotification();
+    if (!ok) {
+      Alert.alert(
+        'Permiso requerido',
+        'Activa primero el permiso de Notificaciones arriba para poder recibir avisos.'
+      );
+    }
+  }
+
+  async function handleTestFullScreenAlarm() {
+    const perms = await checkNativePermissions();
+    if (!perms.notifications) {
+      Alert.alert(
+        'Activa Notificaciones primero',
+        'Sin el permiso de Notificaciones Android bloquea la alarma T+120 min.'
+      );
+      return;
+    }
+    await triggerTestFullScreenAlarm();
+    Alert.alert(
+      'Prueba programada (3s)',
+      'En 3 segundos sonará la alarma y se abrirá en pantalla completa (puedes bloquear o salir de la app para probarlo).'
+    );
+  }
+
   const items: {
     key: keyof NativePermissionStatus;
     name: string;
@@ -54,10 +101,7 @@ export default function PermissionsOnboardingScreen() {
       key: 'notifications',
       name: 'Notificaciones',
       desc: 'Recordatorios T-15 hasta T+90 min',
-      onRequest: async () => {
-        await requestExactAlarmPermission();
-        await refresh();
-      },
+      onRequest: requestNotifications,
     },
     {
       key: 'exactAlarms',
@@ -161,6 +205,29 @@ export default function PermissionsOnboardingScreen() {
           })}
         </View>
 
+        {Platform.OS === 'android' && isNativeAlarmAvailable ? (
+          <View style={styles.testRow}>
+            <Pressable
+              onPress={() => void handleTestNotification()}
+              style={[styles.testBtn, { borderColor: p.borderStrong, backgroundColor: p.bgElevated }]}
+            >
+              <BellRing size={14} color={p.accent} strokeWidth={ICON_STROKE} />
+              <Text style={[styles.testBtnText, { color: p.textPrimary }]}>
+                Probar notificación
+              </Text>
+            </Pressable>
+            <Pressable
+              onPress={() => void handleTestFullScreenAlarm()}
+              style={[styles.testBtn, { borderColor: p.contrastBase, backgroundColor: p.contrastSoft }]}
+            >
+              <BellRing size={14} color={p.contrastBase} strokeWidth={ICON_STROKE} />
+              <Text style={[styles.testBtnText, { color: p.contrastBase }]}>
+                Probar alarma (3s)
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
         <Pressable
           onPress={() => router.replace('/(tabs)')}
           style={[styles.cta, { backgroundColor: p.accent }]}
@@ -237,8 +304,28 @@ const styles = StyleSheet.create({
     fontFamily: TYPO.family.mono,
     fontSize: TYPO.size.monoSm,
   },
+  testRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 18,
+  },
+  testBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingVertical: 11,
+    paddingHorizontal: 10,
+  },
+  testBtnText: {
+    fontFamily: TYPO.family.sansSemi,
+    fontSize: TYPO.size.sansSm,
+  },
   cta: {
-    marginTop: 22,
+    marginTop: 14,
     borderRadius: 8,
     paddingVertical: 13,
     alignItems: 'center',

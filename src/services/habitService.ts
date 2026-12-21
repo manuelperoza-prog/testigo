@@ -299,3 +299,103 @@ export async function markAllNotificationsRead(userId: string) {
 
   if (error) throw new Error(error.message);
 }
+
+export async function fetchOwnedHabits(userId: string): Promise<HabitRow[]> {
+  const { data, error } = await supabase
+    .from('habits')
+    .select('*')
+    .eq('owner_id', userId)
+    .order('active', { ascending: false })
+    .order('scheduled_time', { ascending: true });
+
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
+export interface UpdateHabitInput {
+  habitId: string;
+  ownerId: string;
+  title: string;
+  description?: string;
+  scheduledTime: string; // HH:MM
+  daysOfWeek: number[];
+  active: boolean;
+}
+
+export async function updateHabit(input: UpdateHabitInput): Promise<{
+  habit: HabitRow;
+  cancelledLogIds: string[];
+}> {
+  const title = input.title.trim();
+  if (!title) throw new Error('Escribe un nombre para el hábito.');
+  if (input.daysOfWeek.length === 0) throw new Error('Selecciona al menos un día.');
+
+  const normalizedTime =
+    input.scheduledTime.length === 5 ? `${input.scheduledTime}:00` : input.scheduledTime;
+
+  const { data, error } = await supabase
+    .from('habits')
+    .update({
+      title,
+      description: input.description?.trim() || null,
+      scheduled_time: normalizedTime,
+      days_of_week: input.daysOfWeek,
+      active: input.active,
+    })
+    .eq('id', input.habitId)
+    .eq('owner_id', input.ownerId)
+    .select()
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  const todayStr = getLocalDateString();
+  const weekday = getTodayWeekday();
+  const { data: todayLogs } = await supabase
+    .from('habit_logs')
+    .select('id, status')
+    .eq('habit_id', input.habitId)
+    .eq('user_id', input.ownerId)
+    .eq('log_date', todayStr);
+
+  const cancelledLogIds: string[] = [];
+  const runsToday = input.active && input.daysOfWeek.includes(weekday);
+
+  for (const log of todayLogs ?? []) {
+    if (!runsToday) {
+      cancelledLogIds.push(log.id);
+    } else if (log.status === 'PENDING') {
+      const { scheduledAt, deadlineAt } = buildScheduledAndDeadlineIso(todayStr, normalizedTime);
+      await supabase
+        .from('habit_logs')
+        .update({ scheduled_at: scheduledAt, deadline_at: deadlineAt })
+        .eq('id', log.id)
+        .eq('user_id', input.ownerId);
+    }
+  }
+
+  return { habit: data, cancelledLogIds };
+}
+
+export async function deleteHabit(
+  habitId: string,
+  ownerId: string
+): Promise<string[]> {
+  const todayStr = getLocalDateString();
+  const { data: todayLogs } = await supabase
+    .from('habit_logs')
+    .select('id')
+    .eq('habit_id', habitId)
+    .eq('log_date', todayStr);
+
+  const logIds = (todayLogs ?? []).map((l) => l.id);
+
+  const { error } = await supabase
+    .from('habits')
+    .delete()
+    .eq('id', habitId)
+    .eq('owner_id', ownerId);
+
+  if (error) throw new Error(error.message);
+  return logIds;
+}

@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   Alert,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -10,7 +11,11 @@ import {
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Bell, Plus } from 'lucide-react-native';
+import { Bell, Plus, ShieldAlert } from 'lucide-react-native';
+import {
+  checkNativePermissions,
+  isNativeAlarmAvailable,
+} from '@/modules/invasive-alarm/src';
 import { PixelRefreshBanner } from '@/src/components/DotLoader';
 import { DotMatrixHeatmap } from '@/src/components/DotMatrixHeatmap';
 import { HabitRoutineCard } from '@/src/components/HabitRoutineCard';
@@ -60,10 +65,20 @@ export default function TodayScreen() {
   >(new Map());
   const [filter, setFilter] = useState<string>('all');
   const [evidenceTarget, setEvidenceTarget] = useState<TodayHabitItem | null>(null);
+  const [missingCriticalPerms, setMissingCriticalPerms] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!session?.user) return;
     try {
+      if (Platform.OS === 'android' && isNativeAlarmAvailable) {
+        checkNativePermissions()
+          .then((perms) => {
+            setMissingCriticalPerms(
+              !perms.notifications || !perms.exactAlarms || !perms.fullScreenIntent
+            );
+          })
+          .catch(() => {});
+      }
       const { groups: myGroups } = await fetchMyGroupsAndFriends(session.user.id);
       setGroups(myGroups);
       const nameMap = new Map(myGroups.map((g) => [g.id, g.name]));
@@ -230,6 +245,30 @@ export default function TodayScreen() {
         />
 
         <PixelRefreshBanner visible={refreshing} label="SYNC HOY" />
+
+        {missingCriticalPerms ? (
+          <Pressable
+            onPress={() => router.push('/(auth)/permissions-onboarding')}
+            style={[
+              styles.permBanner,
+              {
+                backgroundColor: p.contrastSoft,
+                borderColor: p.contrastBase,
+              },
+            ]}
+          >
+            <ShieldAlert size={16} color={p.contrastBase} strokeWidth={ICON_STROKE} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.permTitle, { color: p.contrastBase }]}>
+                Notificaciones o alarmas bloqueadas
+              </Text>
+              <Text style={[styles.permSub, { color: p.textSecondary }]}>
+                Toca aquí para activar permisos críticos y pantalla completa.
+              </Text>
+            </View>
+            <Text style={[styles.eyebrow, { color: p.contrastBase }]}>ACTIVAR</Text>
+          </Pressable>
+        ) : null}
 
         {/* Hero: Large % + 8-week GitHub-style matrix */}
         <View style={[styles.hero, { borderBottomColor: p.borderHairline }]}>
@@ -599,5 +638,23 @@ const styles = StyleSheet.create({
     fontFamily: TYPO.family.sans,
     fontSize: TYPO.size.sansSm,
     lineHeight: 19,
+  },
+  permBanner: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  permTitle: {
+    fontFamily: TYPO.family.sansBold,
+    fontSize: TYPO.size.sansSm,
+  },
+  permSub: {
+    fontFamily: TYPO.family.sans,
+    fontSize: TYPO.size.sansSm,
   },
 });

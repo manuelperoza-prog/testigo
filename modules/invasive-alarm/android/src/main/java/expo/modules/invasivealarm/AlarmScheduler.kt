@@ -1,6 +1,7 @@
 package expo.modules.invasivealarm
 
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,8 @@ object AlarmScheduler {
   private val CHAIN_OFFSETS_MIN = listOf(-15, -5, 0, 30, 60, 90, 120)
 
   fun scheduleChain(context: Context, payloadJson: JSONObject) {
+    AlarmReceiver.ensureChannels(context)
+
     val logId = payloadJson.getString("logId")
     val habitId = payloadJson.optString("habitId", "")
     val title = payloadJson.optString("title", "Hábito")
@@ -22,8 +25,14 @@ object AlarmScheduler {
     val scheduledAtMs = payloadJson.getLong("scheduledAtEpochMs")
     val deadlineAtMs = payloadJson.optLong("deadlineAtEpochMs", scheduledAtMs + 120 * 60_000L)
     val soundEnabled = payloadJson.optBoolean("soundEnabled", true)
+    val alreadySnoozed = payloadJson.optBoolean("alreadySnoozed", false)
 
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      alarmManager.canScheduleExactAlarms()
+    } else {
+      true
+    }
     val now = System.currentTimeMillis()
 
     CHAIN_OFFSETS_MIN.forEach { offset ->
@@ -38,28 +47,71 @@ object AlarmScheduler {
         putExtra("groupName", groupName)
         putExtra("offsetMin", offset)
         putExtra("soundEnabled", soundEnabled)
+        putExtra("alreadySnoozed", alreadySnoozed)
       }
 
       val requestCode = (logId + "_" + offset).hashCode()
       val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
       val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, flags)
 
-      if (offset == 120) {
-        val showIntent = Intent(context, FullScreenAlarmActivity::class.java)
-        val showPi = PendingIntent.getActivity(context, requestCode + 1, showIntent, flags)
-        alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showPi), pendingIntent)
-      } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+      try {
+        if (offset == 120 && canExact) {
+          val showIntent = Intent(context, FullScreenAlarmActivity::class.java)
+          val showPi = PendingIntent.getActivity(context, requestCode + 1, showIntent, flags)
+          alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showPi), pendingIntent)
+        } else if (canExact) {
+          alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        } else {
+          alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+        }
+      } catch (_: SecurityException) {
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-      } else {
-        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
       }
     }
 
     persistSchedule(context, logId, payloadJson)
   }
 
+  fun scheduleTestFullScreen(context: Context, delayMs: Long = 3000L) {
+    AlarmReceiver.ensureChannels(context)
+    val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+      alarmManager.canScheduleExactAlarms()
+    } else {
+      true
+    }
+    val triggerAt = System.currentTimeMillis() + delayMs
+    val testLogId = "test_alarm_preview"
+    val intent = Intent(context, AlarmReceiver::class.java).apply {
+      action = "expo.modules.invasivealarm.TRIGGER"
+      putExtra("logId", testLogId)
+      putExtra("habitId", "test")
+      putExtra("title", "Prueba de alarma T+120")
+      putExtra("groupName", "Testigo · Diagnóstico")
+      putExtra("offsetMin", 120)
+      putExtra("soundEnabled", true)
+      putExtra("alreadySnoozed", true)
+    }
+    val requestCode = (testLogId + "_120").hashCode()
+    val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    val pendingIntent = PendingIntent.getBroadcast(context, requestCode, intent, flags)
+
+    try {
+      if (canExact) {
+        val showIntent = Intent(context, FullScreenAlarmActivity::class.java)
+        val showPi = PendingIntent.getActivity(context, requestCode + 1, showIntent, flags)
+        alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerAt, showPi), pendingIntent)
+      } else {
+        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+      }
+    } catch (_: SecurityException) {
+      alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+    }
+  }
+
   fun cancelChain(context: Context, logId: String) {
     val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+    val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
     val flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
 
     CHAIN_OFFSETS_MIN.forEach { offset ->
@@ -72,7 +124,9 @@ object AlarmScheduler {
         alarmManager.cancel(pi)
         pi.cancel()
       }
+      nm.cancel(requestCode)
     }
+    nm.cancel((logId + "_crit").hashCode())
     removeSchedule(context, logId)
   }
 

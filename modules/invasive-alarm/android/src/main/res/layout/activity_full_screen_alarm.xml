@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="#09090D"
+  android:gravity="center_vertical"
+  android:orientation="vertical"
+  android:padding="28dp">
+
+  <TextView
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:background="#2A1219"
+    android:paddingLeft="10dp"
+    android:paddingTop="5dp"
+    android:paddingRight="10dp"
+    android:paddingBottom="5dp"
+    android:text="ALARMA INVASIVA · T+120 MIN"
+    android:textColor="#F43F5E"
+    android:textSize="12sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/alarm_title"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="20dp"
+    android:text="Hábito pendiente"
+    android:textColor="#F4F4F8"
+    android:textSize="28sp"
+    android:textStyle="bold" />
+
+  <TextView
+    android:id="@+id/alarm_group"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:text="Testigo · Sube tu evidencia ahora para evitar el fallo."
+    android:textColor="#9A9AA8"
+    android:textSize="15sp" />
+
+  <Button
+    android:id="@+id/alarm_btn_open"
+    android:layout_width="match_parent"
+    android:layout_height="52dp"
+    android:layout_marginTop="36dp"
+    android:background="#F43F5E"
+    android:text="SUBIR EVIDENCIA AHORA"
+    android:textColor="#FFFFFF"
+    android:textSize="15sp"
+    android:textStyle="bold" />
+
+  <Button
+    android:id="@+id/alarm_btn_dismiss"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:layout_marginTop="12dp"
+    android:background="#111117"
+    android:text="Silenciar sonido"
+    android:textColor="#F4F4F8"
+    android:textSize="14sp" />
+</LinearLayout>

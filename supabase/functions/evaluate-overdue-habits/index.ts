@@ -13,6 +13,64 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function buildFailEmailHtml(ownerName: string, habitTitle: string): string {
+  const safeOwner = escapeHtml(ownerName);
+  const safeHabit = escapeHtml(habitTitle);
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Testigo · Hábito incumplido</title>
+</head>
+<body style="margin:0;padding:0;background-color:#09090D;color:#F4F4F8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#09090D;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#111117;border:1px solid #262632;border-radius:14px;overflow:hidden;">
+          <tr>
+            <td style="padding:26px 26px 18px;border-bottom:1px solid #23232F;">
+              <div style="display:inline-block;padding:4px 9px;border-radius:5px;background-color:rgba(244,63,94,0.16);color:#F43F5E;font-family:monospace;font-size:11px;letter-spacing:1px;font-weight:700;">
+                FALLO REGISTRADO · T+150 MIN
+              </div>
+              <h1 style="margin:12px 0 0;font-size:22px;line-height:1.3;color:#F4F4F8;font-weight:700;">
+                Incumpliste "${safeHabit}"
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:20px 26px;font-size:14px;line-height:1.65;color:#D4D4DC;">
+              <p style="margin:0 0 12px;">Hola ${safeOwner},</p>
+              <p style="margin:0 0 14px;">
+                No se subió evidencia fotográfica válida para <strong>${safeHabit}</strong> antes del límite máximo (+2h 30m).
+              </p>
+              <div style="padding:12px 14px;background-color:#09090D;border:1px solid #23232F;border-left:3px solid #F43F5E;border-radius:8px;color:#F43F5E;font-family:monospace;font-size:12px;">
+                RACHA GLOBAL REINICIADA A 0 DÍAS
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 26px 22px;border-top:1px solid #23232F;font-family:monospace;font-size:11px;color:#636372;">
+              Testigo App · Puedes desactivar este correo de respaldo en Perfil &rarr; Alertas y respaldo.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 async function sendResendEmail(to: string, subject: string, html: string) {
   const apiKey = Deno.env.get('RESEND_API_KEY');
   const fromEmail = Deno.env.get('RESEND_FROM_EMAIL') ?? 'Testigo <alertas@testigo.app>';
@@ -137,7 +195,7 @@ Deno.serve(async (req: Request) => {
         const res = await sendResendEmail(
           ownerProf.email,
           `Testigo · Fallaste "${habitTitle}"`,
-          `<p>Hola ${ownerName},</p><p>No se registró evidencia válida para <strong>${habitTitle}</strong> tras el límite máximo (+2h 30m). Tu racha global volvió a <strong>0 días</strong>.</p>`
+          buildFailEmailHtml(ownerName, habitTitle)
         );
         if (res.sent) emailsSent += 1;
       }

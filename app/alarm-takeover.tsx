@@ -14,6 +14,7 @@ import {
   cancelAlarmForLog,
   snoozeHabitLog,
 } from '@/src/services/alarmSyncService';
+import { dismissActiveAlarm } from '@/modules/invasive-alarm/src';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
 
@@ -49,6 +50,8 @@ export default function AlarmTakeoverScreen() {
   async function handleUploadNow() {
     if (logId) {
       await cancelAlarmForLog(logId);
+    } else {
+      await dismissActiveAlarm();
     }
     router.replace('/(tabs)');
   }

@@ -394,6 +394,7 @@ export type Database = {
           last_streak_date: string | null
           theme_preference: string
           timezone: string
+          welcome_email_sent_at: string | null
         }
         ComputedFields: never
         Insert: {
@@ -409,6 +410,7 @@ export type Database = {
           last_streak_date?: string | null
           theme_preference?: string
           timezone?: string
+          welcome_email_sent_at?: string | null
         }
         Update: {
           avatar_url?: string | null
@@ -423,6 +425,7 @@ export type Database = {
           last_streak_date?: string | null
           theme_preference?: string
           timezone?: string
+          welcome_email_sent_at?: string | null
         }
         Relationships: []
       }

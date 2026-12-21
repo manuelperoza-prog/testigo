@@ -12,13 +12,25 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { LogOut, Pencil, Plus, RefreshCw, Share2, ShieldCheck } from 'lucide-react-native';
+import { LogOut, Pencil, Plus, RefreshCw, Share2, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { ConfirmModal } from '@/src/components/ConfirmModal';
 import { DotLoader, PixelRefreshBanner } from '@/src/components/DotLoader';
+import { EditHabitModal } from '@/src/components/EditHabitModal';
 import { EditProfileModal } from '@/src/components/EditProfileModal';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { UpdateAvailableModal } from '@/src/components/UpdateAvailableModal';
 import { supabase } from '@/src/lib/supabase';
+import {
+  cancelAlarmForLog,
+  syncTodayAlarmsAndWidget,
+} from '@/src/services/alarmSyncService';
+import {
+  deleteHabit,
+  fetchOwnedHabits,
+  fetchTodayDashboard,
+  type HabitRow,
+} from '@/src/services/habitService';
+import { formatShortTime } from '@/src/utils/dates';
 import {
   checkForAppUpdate,
   getCurrentAppVersion,
@@ -62,6 +74,10 @@ export default function ProfileScreen() {
 
   const [leaveTarget, setLeaveTarget] = useState<GroupWithMembers | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [ownedHabits, setOwnedHabits] = useState<HabitRow[]>([]);
+  const [editHabitTarget, setEditHabitTarget] = useState<HabitRow | null>(null);
+  const [deleteHabitTarget, setDeleteHabitTarget] = useState<HabitRow | null>(null);
+  const [deletingHabit, setDeletingHabit] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [updateModalOpen, setUpdateModalOpen] = useState(false);
@@ -70,7 +86,7 @@ export default function ProfileScreen() {
   const loadData = useCallback(async () => {
     if (!session?.user) return;
     try {
-      const [grpData, privRes, profRes] = await Promise.all([
+      const [grpData, privRes, profRes, myHabits] = await Promise.all([
         fetchMyGroupsAndFriends(session.user.id),
         supabase
           .from('habits')
@@ -79,10 +95,12 @@ export default function ProfileScreen() {
           .eq('habit_scope', 'PRIVATE')
           .eq('active', true),
         supabase.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
+        fetchOwnedHabits(session.user.id),
       ]);
       setGroups(grpData.groups);
       setFriends(grpData.friends);
       setPrivateCount(privRes.count ?? 0);
+      setOwnedHabits(myHabits);
       if (profRes.data) setProfile(profRes.data);
     } catch (err) {
       console.warn('Error fetching profile data:', err);
@@ -222,6 +240,45 @@ export default function ProfileScreen() {
         kind: res.status === 'up_to_date' ? 'ok' : 'error',
         text: res.message,
       });
+    }
+  }
+
+  async function syncAlarmsAfterHabitChange(cancelledLogIds: string[] = []) {
+    if (!session?.user) return;
+    for (const lid of cancelledLogIds) {
+      await cancelAlarmForLog(lid);
+    }
+    try {
+      const nameMap = new Map(groups.map((g) => [g.id, g.name]));
+      const dash = await fetchTodayDashboard(session.user.id, nameMap);
+      await syncTodayAlarmsAndWidget({
+        items: dash.todayItems,
+        widgetDarkMode: p.mode === 'dark',
+      });
+    } catch {
+      // non-fatal background sync
+    }
+  }
+
+  async function confirmDeleteHabit() {
+    if (!session?.user || !deleteHabitTarget) return;
+    setDeletingHabit(true);
+    setFeedback(null);
+    try {
+      const logIds = await deleteHabit(deleteHabitTarget.id, session.user.id);
+      const removedTitle = deleteHabitTarget.title;
+      setDeleteHabitTarget(null);
+      await loadData();
+      await syncAlarmsAfterHabitChange(logIds);
+      setFeedback({ kind: 'ok', text: `Hábito "${removedTitle}" eliminado.` });
+    } catch (err) {
+      setFeedback({
+        kind: 'error',
+        text: err instanceof Error ? err.message : 'No se pudo eliminar el hábito.',
+      });
+      setDeleteHabitTarget(null);
+    } finally {
+      setDeletingHabit(false);
     }
   }
 
@@ -580,6 +637,92 @@ export default function ProfileScreen() {
           )}
         </Pressable>
 
+        {/* My Habits management (edit / delete) right above Sign Out */}
+        <View style={[styles.section, { borderBottomColor: p.borderHairline }]}>
+          <View style={styles.sectionHead}>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>MIS HÁBITOS</Text>
+            <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+              {ownedHabits.length} CREADOS
+            </Text>
+          </View>
+
+          {ownedHabits.length === 0 ? (
+            <Text style={[styles.sub, { color: p.textSecondary }]}>
+              No has creado hábitos todavía. Toca "+ Nuevo" en la pestaña Hoy.
+            </Text>
+          ) : (
+            ownedHabits.map((h) => {
+              const scopeTag =
+                h.habit_scope === 'PRIVATE'
+                  ? 'PRIVADO'
+                  : h.habit_scope === 'PERSONAL'
+                  ? 'PERSONAL'
+                  : 'GRUPAL';
+              const dayNames = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+              const daysSummary =
+                h.days_of_week.length === 7
+                  ? 'TODOS LOS DÍAS'
+                  : h.days_of_week.map((d) => dayNames[d] ?? '').join(' ');
+
+              return (
+                <View
+                  key={h.id}
+                  style={[
+                    styles.habitRow,
+                    {
+                      backgroundColor: p.bgElevated,
+                      borderColor: p.borderHairline,
+                      opacity: h.active ? 1 : 0.65,
+                    },
+                  ]}
+                >
+                  <View style={styles.habitLeft}>
+                    <Text style={[styles.habitTime, { color: h.active ? p.accent : p.textMuted }]}>
+                      {formatShortTime(h.scheduled_time)}
+                    </Text>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text
+                        style={[styles.habitTitle, { color: p.textPrimary }]}
+                        numberOfLines={1}
+                      >
+                        {h.title}
+                      </Text>
+                      <Text style={[styles.eyebrow, { color: p.textMuted }]} numberOfLines={1}>
+                        {scopeTag} · {h.active ? daysSummary : 'PAUSADO'}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.habitActions}>
+                    <Pressable
+                      onPress={() => setEditHabitTarget(h)}
+                      hitSlop={6}
+                      accessibilityLabel={`Editar ${h.title}`}
+                      style={[
+                        styles.habitActionBtn,
+                        { backgroundColor: p.bgCanvas, borderColor: p.borderStrong },
+                      ]}
+                    >
+                      <Pencil size={14} color={p.accent} strokeWidth={ICON_STROKE} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setDeleteHabitTarget(h)}
+                      hitSlop={6}
+                      accessibilityLabel={`Eliminar ${h.title}`}
+                      style={[
+                        styles.habitActionBtn,
+                        { backgroundColor: p.contrastSoft, borderColor: p.contrastBase },
+                      ]}
+                    >
+                      <Trash2 size={14} color={p.contrastBase} strokeWidth={ICON_STROKE} />
+                    </Pressable>
+                  </View>
+                </View>
+              );
+            })
+          )}
+        </View>
+
         {/* Sign Out */}
         <Pressable
           onPress={() => void handleSignOut()}
@@ -606,6 +749,35 @@ export default function ProfileScreen() {
         onCancel={() => setLeaveTarget(null)}
         onConfirm={() => void confirmLeave()}
       />
+
+      <ConfirmModal
+        visible={deleteHabitTarget !== null}
+        title={
+          deleteHabitTarget
+            ? `Eliminar "${deleteHabitTarget.title}"`
+            : 'Eliminar hábito'
+        }
+        message="Se eliminará el hábito junto con su historial y se cancelarán las alarmas pendientes."
+        confirmLabel="Sí, eliminar"
+        destructive
+        busy={deletingHabit}
+        onCancel={() => setDeleteHabitTarget(null)}
+        onConfirm={() => void confirmDeleteHabit()}
+      />
+
+      {session?.user ? (
+        <EditHabitModal
+          visible={editHabitTarget !== null}
+          habit={editHabitTarget}
+          userId={session.user.id}
+          onClose={() => setEditHabitTarget(null)}
+          onSaved={(cancelledIds) => {
+            setFeedback({ kind: 'ok', text: 'Hábito actualizado correctamente.' });
+            void loadData();
+            void syncAlarmsAfterHabitChange(cancelledIds);
+          }}
+        />
+      ) : null}
 
       <UpdateAvailableModal
         visible={updateModalOpen}
@@ -849,6 +1021,43 @@ const styles = StyleSheet.create({
   linkText: {
     fontFamily: TYPO.family.sansSemi,
     fontSize: TYPO.size.sansMd,
+  },
+  habitRow: {
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  habitLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  habitTime: {
+    fontFamily: TYPO.family.dot,
+    fontSize: TYPO.size.dotMd,
+  },
+  habitTitle: {
+    fontFamily: TYPO.family.sansSemi,
+    fontSize: TYPO.size.sansSm,
+  },
+  habitActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  habitActionBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 7,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   signOutBtn: {
     marginTop: 22,
