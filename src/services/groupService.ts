@@ -1,5 +1,10 @@
 import { supabase } from '@/src/lib/supabase';
-import { generateInviteCode } from '@/src/utils/dates';
+import {
+  formatShortTime,
+  generateInviteCode,
+  getLocalDateString,
+  getTodayWeekday,
+} from '@/src/utils/dates';
 
 export interface GroupMemberProfile {
   user_id: string;
@@ -23,6 +28,16 @@ export interface FriendSummary {
   display_name: string;
   current_streak: number;
   sharedGroupsCount: number;
+}
+
+export interface FriendNextHabit {
+  habitId: string;
+  title: string;
+  scheduledTime: string;
+  dayLabel: string;
+  habitScope: 'PERSONAL' | 'GROUP';
+  groupName: string | null;
+  isPendingToday: boolean;
 }
 
 export async function fetchMyGroupsAndFriends(userId: string): Promise<{
@@ -159,4 +174,89 @@ export async function leaveGroup(groupId: string, userId: string) {
     .eq('user_id', userId);
 
   if (error) throw new Error(error.message);
+}
+
+const WEEKDAY_LABELS = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
+
+export async function fetchFriendNextHabit(
+  friendUserId: string,
+  myGroups: GroupWithMembers[]
+): Promise<FriendNextHabit | null> {
+  const sharedGroupIds = myGroups
+    .filter((g) => g.members.some((m) => m.user_id === friendUserId))
+    .map((g) => g.id);
+  const groupNameMap = new Map(myGroups.map((g) => [g.id, g.name]));
+
+  const todayStr = getLocalDateString();
+  const [habitsRes, logsRes] = await Promise.all([
+    supabase
+      .from('habits')
+      .select('id, owner_id, group_id, habit_scope, title, scheduled_time, days_of_week')
+      .eq('active', true)
+      .eq('approval_status', 'ACTIVE')
+      .in('habit_scope', ['PERSONAL', 'GROUP'])
+      .order('scheduled_time', { ascending: true }),
+    supabase
+      .from('habit_logs')
+      .select('habit_id, status')
+      .eq('user_id', friendUserId)
+      .eq('log_date', todayStr),
+  ]);
+
+  if (habitsRes.error) throw new Error(habitsRes.error.message);
+
+  const visibleHabits = (habitsRes.data ?? []).filter((h) => {
+    if (h.habit_scope === 'PERSONAL') return h.owner_id === friendUserId;
+    if (h.habit_scope === 'GROUP') {
+      return h.group_id !== null && sharedGroupIds.includes(h.group_id);
+    }
+    return false;
+  });
+
+  if (visibleHabits.length === 0) return null;
+
+  const todayStatusByHabit = new Map(
+    (logsRes.data ?? []).map((l) => [l.habit_id, l.status])
+  );
+
+  const now = new Date();
+  const nowHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(
+    now.getMinutes()
+  ).padStart(2, '0')}`;
+  const todayWeekday = getTodayWeekday(now);
+
+  for (let offset = 0; offset < 7; offset++) {
+    const weekday = (todayWeekday + offset) % 7;
+    const candidates = visibleHabits.filter((h) => {
+      if (!h.days_of_week.includes(weekday)) return false;
+      if (offset === 0) {
+        const st = todayStatusByHabit.get(h.id);
+        if (st === 'COMPLETED' || st === 'FAILED') return false;
+        if (st === 'PENDING' || st === 'SNOOZED') return true;
+        return formatShortTime(h.scheduled_time) >= nowHHMM;
+      }
+      return true;
+    });
+
+    if (candidates.length > 0) {
+      const next = candidates[0];
+      const dayLabel =
+        offset === 0
+          ? 'HOY'
+          : offset === 1
+          ? 'MAÑANA'
+          : WEEKDAY_LABELS[weekday] ?? '';
+      return {
+        habitId: next.id,
+        title: next.title,
+        scheduledTime: formatShortTime(next.scheduled_time),
+        dayLabel,
+        habitScope: next.habit_scope as 'PERSONAL' | 'GROUP',
+        groupName: next.group_id ? (groupNameMap.get(next.group_id) ?? 'Grupo') : null,
+        isPendingToday: offset === 0,
+      };
+    }
+  }
+
+  return null;
 }
