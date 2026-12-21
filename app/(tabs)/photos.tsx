@@ -11,18 +11,21 @@ import {
 } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Camera, Lock, User, Users } from 'lucide-react-native';
+import { Camera, Lock, Pencil, Trash2, User, Users } from 'lucide-react-native';
 import { PixelRefreshBanner } from '@/src/components/DotLoader';
 import { ScreenHeader } from '@/src/components/ScreenHeader';
 import { VoteBar } from '@/src/components/VoteBar';
 import {
   castEvidenceVote,
+  fetchHabitChangeNotices,
   fetchPhotosFeed,
   type FeedItem,
+  type HabitChangeNotice,
 } from '@/src/services/evidenceService';
 import { useAppStore } from '@/src/store/useAppStore';
 import { usePalette } from '@/src/theme/usePalette';
 import { ICON_STROKE, TYPO } from '@/src/theme/tokens';
+import { formatRelativeTime } from '@/src/utils/dates';
 
 type FeedFilter = 'all' | 'votable' | 'private';
 
@@ -37,6 +40,7 @@ export default function PhotosScreen() {
   const session = useAppStore((s) => s.session);
 
   const [items, setItems] = useState<FeedItem[]>([]);
+  const [notices, setNotices] = useState<HabitChangeNotice[]>([]);
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [votingId, setVotingId] = useState<string | null>(null);
@@ -44,8 +48,12 @@ export default function PhotosScreen() {
   const loadFeed = useCallback(async () => {
     if (!session?.user) return;
     try {
-      const feed = await fetchPhotosFeed(session.user.id);
+      const [feed, changeNotices] = await Promise.all([
+        fetchPhotosFeed(session.user.id),
+        fetchHabitChangeNotices(session.user.id),
+      ]);
       setItems(feed);
+      setNotices(changeNotices);
     } catch (err) {
       console.warn('Error loading feed:', err);
     }
@@ -84,20 +92,41 @@ export default function PhotosScreen() {
     }
   }
 
-  const filtered = useMemo(() => {
-    return items.filter((item) => {
-      if (filter === 'all') return true;
-      if (filter === 'private') return item.log.habit_scope === 'PRIVATE';
-      if (filter === 'votable') {
-        return (
-          item.log.status === 'COMPLETED' &&
-          !item.isMine &&
-          item.log.habit_scope !== 'PRIVATE'
-        );
-      }
-      return true;
-    });
-  }, [items, filter]);
+  type TimelineEntry =
+    | { kind: 'photo'; sortAt: number; item: FeedItem }
+    | { kind: 'notice'; sortAt: number; notice: HabitChangeNotice };
+
+  const timeline = useMemo<TimelineEntry[]>(() => {
+    const photoEntries: TimelineEntry[] = items
+      .filter((item) => {
+        if (filter === 'all') return true;
+        if (filter === 'private') return item.log.habit_scope === 'PRIVATE';
+        if (filter === 'votable') {
+          return (
+            item.log.status === 'COMPLETED' &&
+            !item.isMine &&
+            item.log.habit_scope !== 'PRIVATE'
+          );
+        }
+        return true;
+      })
+      .map((item) => ({
+        kind: 'photo',
+        sortAt: new Date(item.log.completed_at ?? item.log.created_at).getTime(),
+        item,
+      }));
+
+    const noticeEntries: TimelineEntry[] =
+      filter === 'all'
+        ? notices.map((notice) => ({
+            kind: 'notice',
+            sortAt: new Date(notice.createdAt).getTime(),
+            notice,
+          }))
+        : [];
+
+    return [...photoEntries, ...noticeEntries].sort((a, b) => b.sortAt - a.sortAt);
+  }, [items, notices, filter]);
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: p.bgCanvas }]}>
@@ -152,7 +181,7 @@ export default function PhotosScreen() {
         </ScrollView>
 
         <View style={styles.feedStack}>
-          {filtered.length === 0 ? (
+          {timeline.length === 0 ? (
             <View
               style={[
                 styles.empty,
@@ -165,11 +194,51 @@ export default function PhotosScreen() {
               </Text>
               <Text style={[styles.emptyBody, { color: p.textSecondary }]}>
                 La subida de fotos ocurre siempre en la pestaña Hoy. Aquí verás
-                las evidencias de tus grupos y tus hábitos privados.
+                las evidencias de tus grupos, tus hábitos privados y los avisos de cambios.
               </Text>
             </View>
           ) : (
-            filtered.map((item) => {
+            timeline.map((entry) => {
+              if (entry.kind === 'notice') {
+                const { notice } = entry;
+                const NoticeIcon = notice.isDelete ? Trash2 : Pencil;
+                const accent = notice.isDelete ? p.contrastBase : p.accent;
+                const bg = notice.isDelete ? p.contrastSoft : p.bgElevated;
+                return (
+                  <View
+                    key={`notice-${notice.id}`}
+                    style={[
+                      styles.noticeCard,
+                      {
+                        backgroundColor: bg,
+                        borderColor: p.borderHairline,
+                        borderLeftColor: accent,
+                      },
+                    ]}
+                  >
+                    <View style={styles.noticeHead}>
+                      <View style={styles.noticeHeadLeft}>
+                        <NoticeIcon size={13} color={accent} strokeWidth={ICON_STROKE} />
+                        <Text style={[styles.eyebrow, { color: accent }]}>
+                          {notice.isDelete ? 'HÁBITO ELIMINADO' : 'HÁBITO MODIFICADO'}
+                          {notice.groupName ? ` · ${notice.groupName.toUpperCase()}` : ''}
+                        </Text>
+                      </View>
+                      <Text style={[styles.eyebrow, { color: p.textMuted }]}>
+                        {formatRelativeTime(notice.createdAt)}
+                      </Text>
+                    </View>
+                    <Text style={[styles.noticeTitle, { color: p.textPrimary }]}>
+                      {notice.title}
+                    </Text>
+                    <Text style={[styles.noticeBody, { color: p.textSecondary }]}>
+                      {notice.body}
+                    </Text>
+                  </View>
+                );
+              }
+
+              const { item } = entry;
               const isPriv = item.log.habit_scope === 'PRIVATE';
               const isPers = item.log.habit_scope === 'PERSONAL';
               const ScopeIcon = isPriv ? Lock : isPers ? User : Users;
@@ -453,5 +522,33 @@ const styles = StyleSheet.create({
     fontFamily: TYPO.family.sans,
     fontSize: TYPO.size.sansSm,
     lineHeight: 19,
+  },
+  noticeCard: {
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    borderRadius: 10,
+    padding: 14,
+    gap: 5,
+  },
+  noticeHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  noticeHeadLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flex: 1,
+  },
+  noticeTitle: {
+    fontFamily: TYPO.family.sansBold,
+    fontSize: TYPO.size.sansSm,
+  },
+  noticeBody: {
+    fontFamily: TYPO.family.sans,
+    fontSize: TYPO.size.sansSm,
+    lineHeight: 18,
   },
 });
